@@ -235,7 +235,7 @@ func TestDecode(t *testing.T) {
 	}
 
 	// errs on unknown spec
-	unknownF := &BitfieldSpec{FieldBase{"TEST_STATE", 1}, []BitSpec{}}
+	unknownF := &RawSpec{FieldBase{"", 0}}
 	val, iss, err = decodeField(unknownF, b)
 	if err == nil {
 		t.Errorf("decodeField failed to identify unknown spec")

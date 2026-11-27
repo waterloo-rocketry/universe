@@ -34,6 +34,13 @@ type Enum interface {
 	Known() bool    // false if the number isn't in the yaml (prints as "0x05")
 }
 
+type Bitfield struct {
+	Value
+	Raw     uint64   // the whole value, nothing lost
+	Set     []string // named bits that are set, in bit order: ["5V_OVER_CURR", "IO_ERROR"]
+	Unknown uint64   // set bits with no name in the yaml
+}
+
 // since YAML specifies the MsgPrio, BoardType, and BoardInst explicitly, it would be better
 // if we leave them as general Enum types here and use the parsed definition from YAML
 // MsgType is also implictly defined in the YAML.

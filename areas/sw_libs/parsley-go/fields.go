@@ -65,6 +65,12 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 			return enum, &Issue{t.base().Name, fmt.Sprintf("unknown %s %X", t.Enum.Name, val)}, err
 		}
 		return enum, nil, err
+	case *BitfieldSpec:
+		val, err := decodeBitfield(t.Bits, b)
+		if val.Unknown != 0 {
+			return val, &Issue{t.base().Name, fmt.Sprintf("unknown flag (%X)", val.Unknown)}, err
+		}
+		return val, nil, err
 	default:
 		return nil, nil, fmt.Errorf("unknown type") // a spec type this switch doesn't handle
 	}

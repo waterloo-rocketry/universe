@@ -9,6 +9,13 @@ interface GaugeProps {
   minor_intervals?: number; // Amount of small dashes between numbers, default is 2.
 }
 
+export function parseConfigToGaugeConfig(config?: object): GaugeProps{
+  if (!config) return {min: 0, max: 100}
+  const min = "min" in config ? config['min'] as number : 0
+  const max = "max" in config ? config['max'] as number : 100
+  return min < max ? {min, max} : {min: 0, max: 100}
+}
+
 const STARTING_DEGREES = 210; // Where it rests when it's at 0
 const TOTAL_ROTATION = 240; // Total rotation of the needle
 const CENTER_X = 100;

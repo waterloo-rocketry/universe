@@ -26,13 +26,6 @@ function getFill(value: number, min: number, max: number) {
   };
 }
 
-export function parseConfigToProgressBarConfig(config?: object): ProgressBarProps{
-  if (!config) return {min: 0, max: 100}
-  const min = "min" in config ? config['min'] as number : 0
-  const max = "max" in config ? config['max'] as number : 100
-  return min < max ? {min, max} : {min: 0, max: 100}
-}
-
 /** Draws the progress bar */
 export default function ProgressBar(prop: WidgetProps): ReactNode {
   const channel = prop.channels[0];

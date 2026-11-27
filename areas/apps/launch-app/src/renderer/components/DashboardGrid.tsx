@@ -133,8 +133,12 @@ export function DashboardGrid({
   const { numberOfCols, numberOfRows, items } = layout;
 
   const getWidgetConfig = (baseComp: BaseComponentProp): widgetConfig => {
-    return { kind: baseComp.componentType, signalId: baseComp.channels, config: baseComp.config ?? {}}
-  }
+    return {
+      kind: baseComp.componentType,
+      signalId: baseComp.channels,
+      config: baseComp.config ?? {},
+    };
+  };
 
   const updateWidget = (id: string, config?: BaseComponentProp) => {
     if (!layout.items.find((i) => i.id == id)) {

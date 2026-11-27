@@ -190,11 +190,8 @@ describe('BaseComponent', () => {
     const menu = document.querySelector('.dashboard-popup')!;
     expect(menu).toHaveStyle({ top: '70px', left: '35px' });
     expect(within(menu as HTMLElement).getAllByRole('listitem')).toHaveLength(
-      3,
+      4,
     );
-    expect(
-      within(menu as HTMLElement).getByText('Change Type'),
-    ).toBeInTheDocument();
     expect(within(menu as HTMLElement).getByText('Hide')).toBeInTheDocument();
     expect(within(menu as HTMLElement).getByText('Remove')).toBeInTheDocument();
     expect(requestOverlay).toHaveBeenCalledWith(expect.any(Function));

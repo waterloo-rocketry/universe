@@ -342,7 +342,7 @@ export default function BaseComponent(config: BaseComponentProp) {
                       onClick={() => {
                         setMenu((prev) => ({ ...prev, visible: false }));
                         config.requestOverlay(() => {});
-                        config.updateConfig(({...config, componentType: alt[0], config: widget?.transformConfig(config.config)}))
+                        config.updateConfig(({...config, componentType: alt[0], config: alt[1].transformConfig(config.config)}))
                       }}
                     >
                       {`Change to ${alt[1].displayName}`}

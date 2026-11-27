@@ -198,6 +198,107 @@ describe('BaseComponent', () => {
   });
 
   it.each([
+    { componentType: 'progress-bar', options: ['Gauge', 'Numeric'] },
+    { componentType: 'gauge', options: ['Progress Bar', 'Numeric'] },
+    { componentType: 'numeric', options: ['Progress Bar', 'Gauge'] },
+  ] as const)(
+    'offers compatible types other than $componentType',
+    ({ componentType, options }) => {
+      renderBase(telemetry(['nominal']), { componentType });
+      fireEvent.contextMenu(
+        screen.getByRole('region', { name: 'Test pressure' }),
+      );
+
+      expect(screen.getAllByText(/^Change to /)).toHaveLength(2);
+      for (const option of options)
+        expect(screen.getByText(`Change to ${option}`)).toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    { channels: ['test.enabled'] },
+    { channels: ['test.pressure', 'test.temperature'] },
+    { channels: ['unknown'] },
+    { channels: [] },
+  ])(
+    'does not offer a type switch for incompatible channels $channels',
+    ({ channels }) => {
+      renderBase(telemetry(['nominal']), { channels, title: 'Widget' });
+      fireEvent.contextMenu(screen.getByRole('region'));
+      expect(screen.queryByText(/^Change to /)).not.toBeInTheDocument();
+    },
+  );
+
+  it('passes the selected type and preserved range to updateConfig', () => {
+    const original = { min: 10, max: 90, major_intervals: 4 };
+    renderBase(telemetry(['nominal']), {
+      config: original,
+      width: 200,
+      height: 80,
+    });
+    fireEvent.contextMenu(
+      screen.getByRole('region', { name: 'Test pressure' }),
+    );
+    requestOverlay.mockClear();
+
+    fireEvent.click(screen.getByText('Change to Gauge'));
+
+    expect(updateConfig).toHaveBeenCalledOnce();
+    expect(updateConfig).toHaveBeenCalledWith({
+      id: 'w1',
+      componentType: 'gauge',
+      channels: ['test.pressure'],
+      config: { min: 10, max: 90 },
+      width: 200,
+      height: 80,
+      updateConfig,
+      requestOverlay,
+    });
+    expect(screen.queryByText('Change to Gauge')).not.toBeInTheDocument();
+    expect(requestOverlay).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  it.each([
+    [undefined, { min: 0, max: 100 }],
+    [{ min: 12 }, { min: 12, max: 100 }],
+    [{ max: 75 }, { min: 0, max: 75 }],
+    [
+      { min: 90, max: 10 },
+      { min: 0, max: 100 },
+    ],
+  ])(
+    'parses %j into a valid range when switching to a progress bar',
+    (config, expected) => {
+      renderBase(telemetry(['nominal']), { componentType: 'numeric', config });
+      fireEvent.contextMenu(
+        screen.getByRole('region', { name: 'Test pressure' }),
+      );
+      fireEvent.click(screen.getByText('Change to Progress Bar'));
+
+      expect(updateConfig).toHaveBeenCalledWith(
+        expect.objectContaining({
+          componentType: 'progress-bar',
+          config: expected,
+        }),
+      );
+    },
+  );
+
+  it('drops type-specific config when switching to numeric', () => {
+    renderBase(telemetry(['nominal']), {
+      config: { min: 10, max: 90 },
+    });
+    fireEvent.contextMenu(
+      screen.getByRole('region', { name: 'Test pressure' }),
+    );
+    fireEvent.click(screen.getByText('Change to Numeric'));
+
+    expect(updateConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ componentType: 'numeric', config: {} }),
+    );
+  });
+
+  it.each([
     ['accepting', true],
     ['cancelling', false],
   ] as const)(

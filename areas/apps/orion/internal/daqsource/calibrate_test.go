@@ -9,6 +9,9 @@ import (
 	"testing"
 )
 
+// the Omnibus commit that this is tested against is:
+// feat(sources/ljm): Create Data Source for LabJack LJM (#448) 10be1fec4f16f441191df3a6025e6482578df5a9
+
 const tol = 1e-9
 
 // fixtureRow is one record from the fixture file. Data is the curve-specific

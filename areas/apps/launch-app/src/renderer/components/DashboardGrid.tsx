@@ -80,6 +80,7 @@ function renderWidget(
   h: number,
   updateWidget: (id: string, config?: BaseComponentProp) => void,
   requestOverlay: (callback?: () => void) => void,
+  hide: (id: string) => void
 ) {
   return (
     <BaseComponent
@@ -91,6 +92,7 @@ function renderWidget(
       height={h}
       updateConfig={(config) => updateWidget(id, config)}
       requestOverlay={requestOverlay}
+      hide={hide}
     />
   );
 }
@@ -130,7 +132,7 @@ export function DashboardGrid({
     setDrag(null);
   }
   const gridRef = useRef<HTMLDivElement>(null);
-  const { numberOfCols, numberOfRows, items } = layout;
+  const { numberOfCols, numberOfRows, items, hidden } = layout;
 
   const getWidgetConfig = (baseComp: BaseComponentProp): widgetConfig => {
     return {
@@ -365,6 +367,21 @@ export function DashboardGrid({
     setOverlay(() => callback);
   };
 
+  const hideWidget = (id: string) => {
+    const item = items.find(c => c.id == id)
+    if (!item) {
+      console.error(`unable to find widget with ID ${id}`);
+      return;
+    }
+
+    hidden.push(item)
+    setLayout(({
+      ...layout,
+      items: items.filter(c => c.id != id),
+      hidden: hidden
+    }))
+  }
+
   return (
     <div
       ref={gridRef}
@@ -396,6 +413,7 @@ export function DashboardGrid({
               item.h,
               updateWidget,
               updateOverlay,
+              hideWidget
             )}
           </div>
           {HANDLES.map(({ axis, label }) => (

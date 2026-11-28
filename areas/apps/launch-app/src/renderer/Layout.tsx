@@ -26,6 +26,7 @@ export interface dashboardLayout {
   numberOfCols: number;
   numberOfRows: number;
   items: gridItem[];
+  hidden: gridItem[];
 }
 
 export const DEFAULT_LAYOUT: dashboardLayout = {
@@ -46,6 +47,7 @@ export const DEFAULT_LAYOUT: dashboardLayout = {
       },
     },
   ],
+  hidden: []
 };
 
 /** A rectangle of grid cells: top-left corner (x, y) and size (w, h). */

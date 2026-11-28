@@ -132,6 +132,10 @@ export interface BaseComponentProp {
    * To cancel the overlay, invoke this without parameters
    */
   requestOverlay: (callback?: () => void) => void;
+  /**
+   * hide the current widegt
+   */
+  hide: (id: string) => void;
 }
 
 interface MenuPosition {
@@ -302,7 +306,7 @@ export default function BaseComponent(config: BaseComponentProp) {
   const removeWidget = () => {
     setMenu((prev) => ({ ...prev, visible: false }));
     config.requestOverlay(() => {});
-    if (confirm('Are you sure you want to remove this widget?'))
+    if (confirm('Are you sure you want to remove this widget?\n\nYou can always "Hide" the widget so you can quickly show it again when you need it.'))
       config.updateConfig();
   };
 
@@ -349,7 +353,15 @@ export default function BaseComponent(config: BaseComponentProp) {
           className="dashboard-popup"
         >
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            <li className="dashboard-popup-item dashboard-popup-not-implemented">
+            <li 
+              className="dashboard-popup-item"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => {
+                setMenu((prev) => ({ ...prev, visible: false }));
+                config.requestOverlay(() => {});
+                config.hide(config.id)
+              }}
+            >
               Hide
             </li>
             <li

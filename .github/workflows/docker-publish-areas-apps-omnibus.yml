@@ -62,6 +62,11 @@ jobs:
         uses: docker/metadata-action@v5.10.0
         with:
           images: ${{ matrix.image }}
+          # universe- prefix so these cant be mixed up with tags the old omnibus repo pushed
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr,prefix=universe-pr-
+            type=sha,prefix=universe-sha-,enable=${{ github.event_name == 'push' }}
 
       - name: Build and push Docker images
         uses: docker/build-push-action@v6.18.0

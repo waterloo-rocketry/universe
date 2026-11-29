@@ -1,4 +1,4 @@
-package main
+package canbridge
 
 const maxLine = 64
 

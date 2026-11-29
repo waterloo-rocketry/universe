@@ -35,6 +35,13 @@ class Disk:
     removable: bool
 
     @property
+    def built_in_sd_slot(self) -> bool:
+        """A card in a Mac's own SD slot: macOS calls it internal, but it is
+        removable media on the Secure Digital bus."""
+        return (self.internal and self.removable
+                and "secure digital" in self.protocol.lower())
+
+    @property
     def raw_path(self) -> str:
         # The "r" device skips the kernel's buffer cache; much faster.
         return f"/dev/r{self.identifier}"
@@ -105,7 +112,7 @@ def problems(disk: Disk, system: set[str],
     found = []
     if disk.identifier in system:
         found.append("it holds this computer's system")
-    if disk.internal:
+    if disk.internal and not disk.built_in_sd_slot:
         found.append("it is an internal disk")
     if not disk.whole:
         found.append("it is a partition, not a whole disk")
@@ -120,9 +127,13 @@ def problems(disk: Disk, system: set[str],
     return found
 
 
-def external_disks(run: Runner = _diskutil) -> list[Disk]:
-    """Every external whole disk, safe or not, for listing."""
-    listing = plistlib.loads(run(["list", "-plist", "external"]))
+def physical_disks(run: Runner = _diskutil) -> list[Disk]:
+    """Every physical whole disk, safe or not, for listing.
+
+    Physical rather than external, so a card in a Mac's built-in SD slot
+    (which macOS reports as internal) is listed too.
+    """
+    listing = plistlib.loads(run(["list", "-plist", "physical"]))
     return [disk_info(name, run) for name in listing.get("WholeDisks", [])]
 
 

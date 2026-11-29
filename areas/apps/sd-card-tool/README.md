@@ -65,7 +65,9 @@ sudo .venv/bin/python -m sd_card_tool export disk4 out/
 
 Before opening a disk the tool refuses anything that is internal, holds the
 running system, is a partition rather than a whole disk, is virtual, or is a
-disk image. Only whole disks named like `disk4` are accepted. Disk numbers
+disk image. The one internal disk it accepts is a card in a Mac's built-in SD
+slot (removable media on the Secure Digital bus), which macOS reports as
+internal. Only whole disks named like `disk4` are accepted. Disk numbers
 change as things are plugged in, so run `list` first every time. For testing
 with a fake card made by `hdiutil attach`, pass `--allow-disk-image`.
 

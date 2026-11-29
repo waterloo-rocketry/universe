@@ -10,9 +10,9 @@ from sd_card_tool.device import (
     RawDisk,
     checked_disk,
     disk_info,
-    external_disks,
     format_size,
     parse_disk_name,
+    physical_disks,
     problems,
     system_disks,
 )
@@ -40,7 +40,7 @@ def fake_diskutil(disks: dict[str, dict], root: dict = ROOT):
         if args[:2] == ["list", "-plist"]:
             return plistlib.dumps({"WholeDisks": [
                 name for name, info in disks.items()
-                if not info.get("Internal")]})
+                if info.get("VirtualOrPhysical") != "Virtual"]})
         if args[:2] == ["info", "-plist"]:
             if args[2] == "/":
                 return plistlib.dumps(root)
@@ -143,11 +143,40 @@ def test_only_on_macos(monkeypatch):
         checked_disk("disk4", fake_diskutil({"disk4": SD_CARD}))
 
 
-def test_lists_external_disks():
-    run = fake_diskutil({"disk0": LAPTOP, "disk4": SD_CARD})
-    disks = external_disks(run)
-    assert [d.identifier for d in disks] == ["disk4"]
-    assert problems(disks[0], system_disks(run)) == []
+# A card in a MacBook's built-in SD slot, as diskutil describes it.
+SD_SLOT = SD_CARD | {"DeviceIdentifier": "disk4", "Internal": True,
+                     "BusProtocol": "Secure Digital",
+                     "IORegistryEntryName": "SDXC Reader Media"}
+
+
+def test_lists_physical_disks_with_their_problems():
+    run = fake_diskutil({"disk0": LAPTOP, "disk4": SD_SLOT})
+    disks = physical_disks(run)
+    assert [d.identifier for d in disks] == ["disk0", "disk4"]
+    system = system_disks(run)
+    assert problems(disks[0], system) != []
+    assert problems(disks[1], system) == []
+
+
+def test_accepts_a_card_in_the_built_in_sd_slot():
+    disk = checked_disk("disk4", fake_diskutil({"disk4": SD_SLOT}))
+    assert disk.internal and disk.built_in_sd_slot
+
+
+@pytest.mark.parametrize("change", [
+    {"RemovableMedia": False, "Removable": False, "Ejectable": False},
+    {"BusProtocol": "PCI-Express"},
+])
+def test_other_internal_disks_are_still_refused(change):
+    disk = SD_SLOT | change
+    with pytest.raises(DeviceError, match="internal"):
+        checked_disk("disk4", fake_diskutil({"disk4": disk}))
+
+
+def test_the_system_disk_is_refused_even_on_the_sd_bus():
+    disk = SD_SLOT | {"DeviceIdentifier": "disk0"}
+    with pytest.raises(DeviceError, match="system"):
+        checked_disk("disk0", fake_diskutil({"disk0": disk}))
 
 
 def test_open_disk_explains_permission_errors(monkeypatch):

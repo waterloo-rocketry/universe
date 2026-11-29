@@ -11,11 +11,11 @@ from .config import ConfigError, default_format_text, load_config
 from .device import (
     DeviceError,
     checked_disk,
-    external_disks,
     format_size,
     give_back_to_user,
     open_disk,
     parse_disk_name,
+    physical_disks,
     problems,
     system_disks,
 )
@@ -28,7 +28,7 @@ def main(argv: list[str] | None = None) -> int:
         description="Export logs from Waterloo Rocketry's SD card format.")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    commands.add_parser("list", help="list external disks (SD cards)")
+    commands.add_parser("list", help="list disks and which can be used")
 
     export_cmd = commands.add_parser(
         "export", help="rebuild the logged files from a card or card image")
@@ -61,15 +61,16 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _list() -> int:
-    disks = external_disks()
-    if not disks:
-        print("No external disks found. Is the card reader plugged in?")
-        return 0
     system = system_disks()
-    for disk in disks:
+    usable = 0
+    for disk in physical_disks():
         found = problems(disk, system)
+        usable += not found
         status = "can't use: " + "; ".join(found) if found else "ok"
         print(f"{disk.describe()} ({status})")
+    if not usable:
+        print("No SD card found. Check that the card shows up in Disk Utility; "
+              "if not, reseat it or try another reader or adapter.")
     return 0
 
 

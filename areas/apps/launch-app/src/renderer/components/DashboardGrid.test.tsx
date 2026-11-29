@@ -26,10 +26,9 @@ const LAYOUT: dashboardLayout = {
       w: 1,
       h: 1,
       widgetConfig: {
-        kind: 'progress-bar',
-        signalId: 'test.pressure',
-        min: 0,
-        max: 100,
+        componentType: 'progress-bar',
+        channels: ['test.pressure'],
+        config: { min: 0, max: 100 },
       },
     },
     {
@@ -39,10 +38,9 @@ const LAYOUT: dashboardLayout = {
       w: 1,
       h: 1,
       widgetConfig: {
-        kind: 'progress-bar',
-        signalId: 'test.temperature',
-        min: -20,
-        max: 20,
+        componentType: 'progress-bar',
+        channels: ['test.temperature'],
+        config: { min: -20, max: 20 },
       },
     },
   ],
@@ -105,10 +103,9 @@ describe('DashboardGrid', () => {
         {
           ...LAYOUT.items[0],
           widgetConfig: {
-            kind: 'progress-bar',
-            signalId: 'nope',
-            min: 0,
-            max: 1,
+            componentType: 'progress-bar',
+            channels: ['nope'],
+            config: { min: 0, max: 1 },
           },
         },
       ],

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addItem,
   closestValidSize,
+  findFreeSpot,
   fitsInGrid,
   growthLimits,
   moveItem,
@@ -11,10 +13,9 @@ import {
 
 /** Any widget will do: these tests are about positions, not content. */
 const WIDGET = {
-  kind: 'progress-bar' as const,
-  signalId: 'test.pressure',
-  min: 0,
-  max: 100,
+  componentType: 'progress-bar' as const,
+  channels: ['test.pressure'],
+  config: { min: 0, max: 100 },
 };
 
 const area = (x: number, y: number, w: number, h: number) => ({ x, y, w, h });
@@ -226,5 +227,34 @@ describe('moveItem', () => {
       ['d', 1, 1],
     ]);
     expect(moveItem(full, 'a', 1, 1)).toBeNull();
+  });
+});
+
+describe('adding widgets', () => {
+  const empty: dashboardLayout = {
+    version: 1,
+    numberOfCols: 20,
+    numberOfRows: 6,
+    items: [],
+  };
+
+  it('finds the top-left corner on an empty grid', () => {
+    expect(findFreeSpot(empty, 10, 6)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('places a new widget beside an existing one', () => {
+    const one = addItem(empty, WIDGET);
+    const two = addItem(one, WIDGET);
+    expect(two.items.map(({ x, y }) => ({ x, y }))).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ]);
+    expect(two.items[1].widgetConfig).toBe(WIDGET);
+  });
+
+  it('leaves a full grid unchanged', () => {
+    const full = addItem(addItem(empty, WIDGET), WIDGET);
+    expect(addItem(full, WIDGET)).toBe(full);
+    expect(findFreeSpot(full, 10, 6)).toBeNull();
   });
 });

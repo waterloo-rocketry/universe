@@ -73,22 +73,20 @@ const clamp = (value: number, min: number, max: number) =>
  * Draws one widget. Widgets read their data from the surrounding
  * TelemetryProvider, so the grid only decides where they go.
  */
-function renderWidget(id: string, config: widgetConfig) {
-  switch (config.kind) {
-    case 'progress-bar': {
-      const { signalId, min, max } = config;
-      return (
-        <BaseComponent
-          id={id}
-          componentType="progress-bar"
-          channels={[signalId]}
-          config={{ min, max }}
-          updateConfig={() => {}}
-          setOverlay={() => {}}
-        />
-      );
-    }
-  }
+function renderWidget(
+  id: string,
+  { componentType, channels, config }: widgetConfig,
+) {
+  return (
+    <BaseComponent
+      id={id}
+      componentType={componentType}
+      channels={channels}
+      config={config}
+      updateConfig={() => {}}
+      setOverlay={() => {}}
+    />
+  );
 }
 
 /** CSS grid placement for an item: "start / span size", 1-based lines. */

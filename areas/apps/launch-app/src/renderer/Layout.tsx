@@ -1,14 +1,10 @@
-/*
-create GridItem to store the type of widget at the specified index
-Create a list to save them so they can be saved/exported
-*/
+import type { ComponentType } from './components/BaseComponent';
 
-// when there is more widget they should be added into widgetconfig type
+/** What one grid item shows: the widget type, its channels and its own settings. */
 export type widgetConfig = {
-  kind: 'progress-bar';
-  signalId: string;
-  min: number;
-  max: number;
+  componentType: ComponentType;
+  channels: string[];
+  config?: object;
 };
 
 export interface gridItem {
@@ -31,21 +27,7 @@ export const DEFAULT_LAYOUT: dashboardLayout = {
   version: 1,
   numberOfCols: 40,
   numberOfRows: 20,
-  items: [
-    {
-      id: 'temperature-progress-bar',
-      x: 0,
-      y: 0,
-      w: 16,
-      h: 10,
-      widgetConfig: {
-        kind: 'progress-bar',
-        signalId: 'test.temperature',
-        min: -20,
-        max: 20,
-      },
-    },
-  ],
+  items: [],
 };
 
 /** A rectangle of grid cells: top-left corner (x, y) and size (w, h). */
@@ -213,4 +195,40 @@ export function moveItem(
     placed = placed.map((item) => (item.id === other.id ? spot : item));
   }
   return { ...layout, items: placed };
+}
+
+/** Size of a newly added widget, in grid cells. */
+const NEW_WIDGET_SIZE = { w: 10, h: 6 };
+
+/**
+ * The first top-left corner, scanning row by row, where a w × h widget fits
+ * without overlapping anything. Returns null when the grid has no room.
+ */
+export function findFreeSpot(
+  layout: dashboardLayout,
+  w: number,
+  h: number,
+): { x: number; y: number } | null {
+  for (let y = 0; y + h <= layout.numberOfRows; y++) {
+    for (let x = 0; x + w <= layout.numberOfCols; x++) {
+      const area = { x, y, w, h };
+      if (!layout.items.some((item) => overlaps(area, item))) return { x, y };
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns a new layout with the widget added at the first free spot, or the
+ * same layout when the grid is full.
+ */
+export function addItem(
+  layout: dashboardLayout,
+  widgetConfig: widgetConfig,
+): dashboardLayout {
+  const { w, h } = NEW_WIDGET_SIZE;
+  const spot = findFreeSpot(layout, w, h);
+  if (!spot) return layout;
+  const item = { id: crypto.randomUUID(), ...spot, w, h, widgetConfig };
+  return { ...layout, items: [...layout.items, item] };
 }

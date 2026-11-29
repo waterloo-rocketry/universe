@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useTelemetry } from '../data/useTelemetry';
 import { TelemetryContext } from '../data/telemetry-context';
+import { AddWidgetMenu } from './AddWidgetMenu';
 import { DashboardGrid } from './DashboardGrid';
 import { FilteredChannelList } from './FilteredChannelList';
-import { DEFAULT_LAYOUT, type dashboardLayout } from '../Layout';
+import { addItem, DEFAULT_LAYOUT, type dashboardLayout } from '../Layout';
 
 interface TelemetryMonitorProps {
   /** Telemetry event stream URL. */
@@ -16,8 +18,9 @@ interface TelemetryMonitorProps {
 
 export function TelemetryMonitor({
   url,
-  layout = DEFAULT_LAYOUT,
+  layout: initialLayout = DEFAULT_LAYOUT,
 }: TelemetryMonitorProps) {
+  const [layout, setLayout] = useState(initialLayout);
   // One stream for the whole monitor: the channel list reads it directly,
   // and grid widgets read it through the context below.
   const telemetry = useTelemetry({ url });
@@ -30,7 +33,13 @@ export function TelemetryMonitor({
     return (
       <>
         <FilteredChannelList channels={channels} nowMs={nowMs} />
-        <DashboardGrid layout={layout} />
+        <AddWidgetMenu
+          signals={channels.map((channel) => channel.signal)}
+          onAdd={(componentType, ids) =>
+            setLayout(addItem(layout, { componentType, channels: ids }))
+          }
+        />
+        <DashboardGrid layout={layout} onLayoutChange={setLayout} />
       </>
     );
   };

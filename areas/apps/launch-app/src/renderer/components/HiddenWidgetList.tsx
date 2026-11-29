@@ -23,7 +23,7 @@ export default function HiddenWidgetList(props: HiddenProps){
             {props.hidden.length > 0 && <div className="hidden_list_container">
                 <details name="hidden_widgets">
                     <summary>Hidden Widgets</summary>
-                <table className="channel-list">
+                <table className="hidden-widgets-list">
                     <thead>
                         <tr>
                             <th scope="col">Component</th>

@@ -375,7 +375,7 @@ export function DashboardGrid({
     }
 
     hidden.push(item)
-    setLayout(({
+    commit(({
       ...layout,
       items: items.filter(c => c.id != id),
       hidden: hidden
@@ -387,12 +387,25 @@ export function DashboardGrid({
     <HiddenWidgetList
       hidden={hidden}
       show={(item) => {
+        const originalX = item.x
+        const originalY = item.y
+        // add the item back to the layout
         items.push(item)
-        setLayout(({
-        ...layout,
-        items: items,
-        hidden: hidden.filter(c => c.id != item.id)
-      }))
+        layout.hidden = hidden.filter(c => c.id != item.id)
+        // put it out of bound
+        item.x = -1
+        item.y = -1
+        // try to move the item back
+        var newLayout = moveItem(layout, item.id, originalX, originalY)
+        // if we are unable to find a valid move then we stack the item back on top
+        if (!newLayout) {
+          console.log("Unable to move")
+          newLayout = layout
+          item.x = originalX
+          item.y = originalY
+        }
+        
+        commit(newLayout)
       }}
     />
     <div

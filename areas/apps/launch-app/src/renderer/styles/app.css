@@ -271,24 +271,25 @@ h2 {
   background: rgb(194 59 59 / 4%);
 }
 
-.accordion {
-  max-width: 600px;
+.hidden_list_container {
+  margin-top: 1.5rem;
+  max-width: 60%;
   font-family: system-ui, sans-serif;
   border: 1px solid #ddd;
   border-radius: 8px;
   overflow: hidden;
 }
 
-details {
+.hidden_list_container details {
   border-bottom: 1px solid #ddd;
 }
 
-details:last-child {
+.hidden_list_container details:last-child {
   border-bottom: none;
 }
 
 /*Todo: add proper classname so its not global*/
-summary {
+.hidden_list_container summary {
   padding: 16px 20px;
   font-weight: 600;
   cursor: pointer;
@@ -301,39 +302,54 @@ summary {
   user-select: none;
 }
 
-summary:hover {
+.hidden_list_container summary:hover {
   background-color: #f0f0f0;
 }
 
 /* Hide default browser arrow */
-summary::-webkit-details-marker {
+.hidden_list_container summary::-webkit-details-marker {
   display: none;
 }
 
 /* Custom + / - indicator */
-summary::after {
+.hidden_list_container summary::after {
   content: "+";
   font-size: 1.25rem;
   transition: transform 0.25s ease;
 }
 
-details[open] summary::after {
+.hidden_list_container details[open] summary::after {
   content: "−";
 }
 
-/* Smooth expand/collapse animation */
-details::details-content {
-  height: 0;
-  overflow: hidden;
-  transition: height 0.3s ease, content-visibility 0.3s ease allow-discrete;
-}
-
-details[open]::details-content {
+.hidden_list_container details[open]::details-content {
   height: auto;
 }
 
-.content {
-  padding: 16px 20px;
-  background-color: #fff;
-  line-height: 1.5;
+.hidden-widgets-list {
+  border-collapse: collapse;
+  background: white;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
+}
+.hidden-widgets-list th,
+.hidden-widgets-list td {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #dfe3e8;
+  text-align: left;
+}
+.hidden-widgets-list thead th {
+  font-size: 0.875rem;
+  color: #5b6470;
+}
+
+.hidden-widgets-list button {
+  padding: 0.25rem 0.625rem;
+  border: 1px solid #c9ced6;
+  border-radius: 6px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
 }

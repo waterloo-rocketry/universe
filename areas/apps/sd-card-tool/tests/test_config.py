@@ -13,8 +13,8 @@ def test_default_format_matches_the_spec():
     assert config.data_size == 32756
     assert config.clear_bytes == 512
     assert config.byte_order == "little"
-    assert config.header_id == 0x5D5D5D5D
-    assert config.crc == ALGORITHMS["CRC-16/CCITT-FALSE"]
+    assert config.header_id == 0x436BCFFF
+    assert config.crc == ALGORITHMS["CRC-16/XMODEM"]
     assert config.crc_covers == "header+data"
     assert {n: t.ext for n, t in config.types.items()} == {
         0: ".BIN", 1: ".ERR", 2: ".TXT"}
@@ -33,10 +33,27 @@ def test_header_layout():
             values["SEGMENT_COUNTER"].size) == (6, 4)
 
 
+def test_fields_can_override_the_byte_order():
+    config = load_config()
+    values = config.values
+    # Firmware writes the header byte by byte; everything else is little.
+    assert config.order_of(values["HEADER_ID"]) == "big"
+    assert config.order_of(values["SEGMENT_COUNTER"]) == "little"
+    assert config.order_of(values["STARTUP_COUNTER"]) == "little"
+
+
+def test_subfields_inherit_their_field_byte_order():
+    def change(raw):
+        header(raw, "FILE_ID")["byte_order"] = "big"
+    config = config_with(change)
+    assert config.order_of(config.values["STARTUP_COUNTER"]) == "big"
+    assert config.order_of(config.values["DATA_TYPE"]) == "big"
+
+
 def test_loads_a_format_file(tmp_path):
     path = tmp_path / "format.yaml"
     from sd_card_tool.config import default_format_text
-    path.write_text(default_format_text().replace("0x5D5D5D5D", "0xCAFEF00D"))
+    path.write_text(default_format_text().replace("0x436BCFFF", "0xCAFEF00D"))
     assert load_config(path).header_id == 0xCAFEF00D
 
 
@@ -76,6 +93,8 @@ def file_id_sub(raw, index):
     (lambda r: r["layout"].update(slot_size=12), "too small"),
     (lambda r: r["layout"].update(clear_bytes=4), "clear_bytes"),
     (lambda r: r["layout"].update(byte_order="middle"), "byte_order"),
+    (lambda r: header(r, "HEADER_ID").update(byte_order="middle"),
+     "HEADER_ID.byte_order"),
     (lambda r: header(r, "HEADER_ID").update(value=0), "must not be 0"),
     (lambda r: header(r, "HEADER_ID").update(value=1 << 32), "32 bits"),
     (lambda r: header(r, "HEADER_ID").pop("value"), "needs a value"),

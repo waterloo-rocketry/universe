@@ -30,7 +30,8 @@ class Field:
     It sits in bytes [offset, offset + size) of the header. Within that
     field's integer it occupies `bits` bits, starting `shift` bits up from the
     bottom. `parent` is the top-level field it belongs to (itself, for a
-    top-level field).
+    top-level field). `byte_order` overrides the layout's byte order for this
+    field (and its subfields); None means use the layout's.
     """
     name: str
     parent: str
@@ -39,6 +40,7 @@ class Field:
     shift: int
     bits: int
     value: int | None = None
+    byte_order: Literal["little", "big"] | None = None
 
     @property
     def max(self) -> int:
@@ -78,6 +80,10 @@ class FormatConfig:
         subs = [value for value in self.values.values()
                 if value.parent == field.name and value is not field]
         return subs or [field]
+
+    def order_of(self, field: Field) -> Literal["little", "big"]:
+        """The byte order a header field is stored in."""
+        return field.byte_order or self.byte_order
 
     @property
     def header_id(self) -> int:
@@ -154,8 +160,10 @@ def _parse_header(raw: list) -> tuple[tuple[Field, ...], dict[str, Field]]:
         if width <= 0 or width % 8:
             raise ConfigError(f"{name}.width must be a whole number of bytes")
         size = width // 8
+        order = (_choice(table, "byte_order", ("little", "big"), f"{name}.")
+                 if "byte_order" in table else None)
         field = Field(name, name, offset, size, 0, width,
-                      _optional_int(table, "value", f"{name}."))
+                      _optional_int(table, "value", f"{name}."), order)
         fields.append(field)
         add(field)
 
@@ -170,7 +178,7 @@ def _parse_header(raw: list) -> tuple[tuple[Field, ...], dict[str, Field]]:
                     raise ConfigError(f"{sub_name}.width must be positive")
                 shift -= bits
                 add(Field(sub_name, name, offset, size, shift, bits,
-                          _optional_int(sub, "value", f"{sub_name}.")))
+                          _optional_int(sub, "value", f"{sub_name}."), order))
             if shift != 0:
                 raise ConfigError(
                     f"{name} subfield widths must add up to {width} bits")

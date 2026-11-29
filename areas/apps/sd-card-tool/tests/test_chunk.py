@@ -18,7 +18,8 @@ def test_round_trip():
 
 def test_layout_matches_the_spec():
     slot = encode_chunk(Chunk(1, 2, 7, b"\xAA" * CONFIG.data_size), CONFIG)
-    assert slot[0:4] == bytes.fromhex("5D5D5D5D")
+    # Firmware writes the header byte by byte: 43 6B CF FF.
+    assert slot[0:4] == bytes.fromhex("436BCFFF")
     # Startup 1, type 2: 0000000000001 010 = 0x000A, little endian.
     assert slot[4:6] == bytes.fromhex("0A00")
     assert slot[6:10] == bytes.fromhex("07000000")
@@ -91,7 +92,7 @@ def test_detects_any_flipped_byte():
 def test_rejects_wrong_header_id():
     slot = bytearray(encode_chunk(Chunk(1, 0, 0, b"x"), CONFIG))
     slot[0] ^= 0xFF
-    with pytest.raises(ChunkError, match="HEADER_ID is 0x5d5d5da2"):
+    with pytest.raises(ChunkError, match="HEADER_ID is 0xbc6bcfff"):
         decode_chunk(bytes(slot), CONFIG)
 
 
@@ -102,3 +103,30 @@ def test_crc_over_data_only():
     changed = bytearray(slot)
     changed[6] = 9
     assert decode_chunk(bytes(changed), config).segment == 9
+
+
+def firmware_crc(data: bytes) -> int:
+    """The bit-by-bit CRC-16 from sunshine2k.de that firmware copied."""
+    crc = 0
+    for byte in data:
+        crc ^= byte << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else crc << 1
+            crc &= 0xFFFF
+    return crc
+
+
+def test_crc_matches_firmware():
+    slot = encode_chunk(Chunk(3, 2, 1, b"[10515] INFO; boot\n"), CONFIG)
+    # Over header + data, stored little endian like the other numbers.
+    assert int.from_bytes(slot[-2:], "little") == firmware_crc(slot[:-2])
+
+
+def test_reads_a_chunk_laid_out_like_firmware_writes_it():
+    data = b"hello".ljust(CONFIG.data_size, b"\0")
+    body = (bytes.fromhex("436BCFFF")               # header, byte by byte
+            + ((3 << 3) | 2).to_bytes(2, "little")  # startup 3, type 2
+            + (5).to_bytes(4, "little")             # segment 5
+            + data)
+    slot = body + firmware_crc(body).to_bytes(2, "little")
+    assert decode_chunk(slot, CONFIG) == Chunk(3, 2, 5, data)

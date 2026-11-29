@@ -50,7 +50,7 @@ def encode_chunk(chunk: Chunk, config: FormatConfig) -> bytes:
                 raise ValueError(
                     f"{part.name} {number} does not fit in {part.bits} bits")
             total |= number << part.shift
-        header += total.to_bytes(field.size, config.byte_order)
+        header += total.to_bytes(field.size, config.order_of(field))
 
     data = chunk.data.ljust(config.data_size, b"\0")
     body = header + data
@@ -61,7 +61,7 @@ def encode_chunk(chunk: Chunk, config: FormatConfig) -> bytes:
 
 def read_value(slot: bytes, field: Field, config: FormatConfig) -> int:
     whole = int.from_bytes(slot[field.offset:field.offset + field.size],
-                           config.byte_order)
+                           config.order_of(field))
     return (whole >> field.shift) & field.max
 
 

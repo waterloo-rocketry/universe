@@ -1,12 +1,16 @@
 package daqsource
 
-// Calibration value is omitted, since it relies on issue #92 and its absence
-// does not affect anything in the current issue (#163)
 type Channel struct {
-	Input       string // LJM input, "AIN0"
-	Index       int
-	DeviceID    string
-	ChannelID   string
+	// Input is the LJM input name (e.g. "AIN0"). it is not in the doc's 10.2
+	// Channel, which identifies a channel by DeviceID/ChannelID; it is the
+	// config's [[source.channel]].input
+	// ScanList returns it so it is required for issue #163
+	Input       string
+	Index       int    
+	DeviceID    string 
+	ChannelID   string 
 	InputRangeV float64
 	Range       *[2]float64
+	// Calibration (from DAQdoc 10.2) is deferred: #163 only needs the scan plan, and
+	// the Calibration interface comes with #92
 }

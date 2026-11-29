@@ -1,6 +1,9 @@
 package daqsource
 
-import "fmt"
+import (
+	"fmt"
+	"os"
+)
 
 // enabled inputs in config order
 func ScanList(chs []Channel) []string {
@@ -11,7 +14,7 @@ func ScanList(chs []Channel) []string {
 	return inputs
 }
 
-// -> [channel][scan]
+// returns in the array format [channel][scan]
 func Deinterleave(values []float64, nChannels, nScans int) ([][]float64, error) {
 	if nChannels * nScans != len(values) {
 		return nil, fmt.Errorf("deinterleave: got %d values, want %d (%d channels x %d scans)", 
@@ -30,8 +33,14 @@ func Deinterleave(values []float64, nChannels, nScans int) ([][]float64, error) 
 const skippedScanValue = -9999.0
 
 func SkippedScans(values []float64, nChannels int) []bool {
-	// TODO: if len(values) isn't divisible by nChannels
-	nScans := len(values) / nChannels
+	if nChannels <= 0 { 
+		fmt.Fprintf(os.Stderr, "skippedScans: got %d channels, want channels >= 0", nChannels)
+	}
+	len := len(values)
+	if len % nChannels != 0 {
+		fmt.Fprintf(os.Stderr, "skippedScans: got %d values, want number of values to be multiple of %d channels", len, nChannels)
+	}
+	nScans := len / nChannels
 	skipped := make([]bool, nScans)
 	for i := range nScans {
 		skipped[i] = true

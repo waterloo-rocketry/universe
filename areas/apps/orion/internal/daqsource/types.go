@@ -6,9 +6,9 @@ type Channel struct {
 	// config's [[source.channel]].input
 	// ScanList returns it so it is required for issue #163
 	Input       string
-	Index       int    
-	DeviceID    string 
-	ChannelID   string 
+	Index       int
+	DeviceID    string
+	ChannelID   string
 	InputRangeV float64
 	Range       *[2]float64
 	// Calibration (from DAQdoc 10.2) is deferred: #163 only needs the scan plan, and

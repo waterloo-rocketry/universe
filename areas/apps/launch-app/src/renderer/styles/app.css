@@ -270,3 +270,70 @@ h2 {
   border-color: rgb(194 59 59 / 55%);
   background: rgb(194 59 59 / 4%);
 }
+
+.accordion {
+  max-width: 600px;
+  font-family: system-ui, sans-serif;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+details {
+  border-bottom: 1px solid #ddd;
+}
+
+details:last-child {
+  border-bottom: none;
+}
+
+/*Todo: add proper classname so its not global*/
+summary {
+  padding: 16px 20px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: #f9f9f9;
+  transition: background-color 0.2s ease;
+  user-select: none;
+}
+
+summary:hover {
+  background-color: #f0f0f0;
+}
+
+/* Hide default browser arrow */
+summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Custom + / - indicator */
+summary::after {
+  content: "+";
+  font-size: 1.25rem;
+  transition: transform 0.25s ease;
+}
+
+details[open] summary::after {
+  content: "−";
+}
+
+/* Smooth expand/collapse animation */
+details::details-content {
+  height: 0;
+  overflow: hidden;
+  transition: height 0.3s ease, content-visibility 0.3s ease allow-discrete;
+}
+
+details[open]::details-content {
+  height: auto;
+}
+
+.content {
+  padding: 16px 20px;
+  background-color: #fff;
+  line-height: 1.5;
+}

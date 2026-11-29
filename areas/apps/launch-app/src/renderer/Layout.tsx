@@ -8,6 +8,7 @@ import { ComponentType } from './components/BaseComponent';
 // when there is more widget they should be added into widgetconfig type
 export interface widgetConfig {
   kind: ComponentType;
+  title?: string;
   signalId: string[];
   config: object;
 }
@@ -41,6 +42,7 @@ export const DEFAULT_LAYOUT: dashboardLayout = {
       w: 16,
       h: 10,
       widgetConfig: {
+        title: "Demo Widget",
         kind: 'progress-bar',
         signalId: ['test.temperature'],
         config: { min: -20, max: 20 },

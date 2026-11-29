@@ -9,6 +9,7 @@ import {
   type widgetConfig,
 } from '../Layout';
 import BaseComponent, { BaseComponentProp } from './BaseComponent';
+import HiddenWidgetList from './HiddenWidgetList';
 
 interface dashboardGridProps {
   layout: dashboardLayout;
@@ -74,23 +75,21 @@ const clamp = (value: number, min: number, max: number) =>
  * TelemetryProvider, so the grid only decides where they go.
  */
 function renderWidget(
-  id: string,
-  config: widgetConfig,
-  w: number,
-  h: number,
+  item: gridItem,
   updateWidget: (id: string, config?: BaseComponentProp) => void,
   requestOverlay: (callback?: () => void) => void,
   hide: (id: string) => void
 ) {
   return (
     <BaseComponent
-      id={id}
-      componentType={config.kind}
-      channels={config.signalId}
-      config={config.config}
-      width={w}
-      height={h}
-      updateConfig={(config) => updateWidget(id, config)}
+      id={item.id}
+      componentType={item.widgetConfig.kind}
+      channels={item.widgetConfig.signalId}
+      config={item.widgetConfig.config}
+      title={item.widgetConfig.title}
+      width={item.w}
+      height={item.h}
+      updateConfig={(config) => updateWidget(item.id, config)}
       requestOverlay={requestOverlay}
       hide={hide}
     />
@@ -139,6 +138,7 @@ export function DashboardGrid({
       kind: baseComp.componentType,
       signalId: baseComp.channels,
       config: baseComp.config ?? {},
+      title: baseComp.title
     };
   };
 
@@ -383,6 +383,18 @@ export function DashboardGrid({
   }
 
   return (
+    <>
+    <HiddenWidgetList
+      hidden={hidden}
+      show={(item) => {
+        items.push(item)
+        setLayout(({
+        ...layout,
+        items: items,
+        hidden: hidden.filter(c => c.id != item.id)
+      }))
+      }}
+    />
     <div
       ref={gridRef}
       className={`dashboard-grid${plan ? ' dashboard-grid--dragging' : ''} dashboard-background`}
@@ -407,10 +419,7 @@ export function DashboardGrid({
         >
           <div className="dashboard-cell__content">
             {renderWidget(
-              item.id,
-              item.widgetConfig,
-              item.w,
-              item.h,
+              item,
               updateWidget,
               updateOverlay,
               hideWidget
@@ -453,5 +462,6 @@ export function DashboardGrid({
         />
       ))}
     </div>
+    </>
   );
 }

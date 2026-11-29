@@ -78,7 +78,7 @@ function renderWidget(
   item: gridItem,
   updateWidget: (id: string, config?: BaseComponentProp) => void,
   requestOverlay: (callback?: () => void) => void,
-  hide: (id: string) => void
+  hide: (id: string) => void,
 ) {
   return (
     <BaseComponent
@@ -138,7 +138,7 @@ export function DashboardGrid({
       kind: baseComp.componentType,
       signalId: baseComp.channels,
       config: baseComp.config ?? {},
-      title: baseComp.title
+      title: baseComp.title,
     };
   };
 
@@ -368,113 +368,115 @@ export function DashboardGrid({
   };
 
   const hideWidget = (id: string) => {
-    const item = items.find(c => c.id == id)
+    const item = items.find((c) => c.id == id);
     if (!item) {
       console.error(`unable to find widget with ID ${id}`);
       return;
     }
 
-    hidden.push(item)
-    commit(({
+    hidden.push(item);
+    commit({
       ...layout,
-      items: items.filter(c => c.id != id),
-      hidden: hidden
-    }))
-  }
+      items: items.filter((c) => c.id != id),
+      hidden: hidden,
+    });
+  };
 
   return (
     <>
-    <HiddenWidgetList
-      hidden={hidden}
-      show={(item) => {
-        const originalX = item.x
-        const originalY = item.y
-        // add the item back to the layout
-        items.push(item)
-        layout.hidden = hidden.filter(c => c.id != item.id)
-        // put it out of bound
-        item.x = -1
-        item.y = -1
-        // try to move the item back
-        var newLayout = moveItem(layout, item.id, originalX, originalY)
-        // if we are unable to find a valid move then we stack the item back on top
-        if (!newLayout) {
-          console.log("Unable to move")
-          newLayout = layout
-          item.x = originalX
-          item.y = originalY
-        }
-        
-        commit(newLayout)
-      }}
-    />
-    <div
-      ref={gridRef}
-      className={`dashboard-grid${plan ? ' dashboard-grid--dragging' : ''} dashboard-background`}
-      style={{
-        // minmax(0, 1fr), not plain 1fr: every column and row keeps exactly the
-        // same size no matter what is inside (plain 1fr grows to fit content).
-        gridTemplateColumns: `repeat(${numberOfCols}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${numberOfRows}, minmax(0, 1fr))`,
-        backgroundSize: `${100 / numberOfCols}% ${100 / numberOfRows}%`,
-      }}
-    >
-      {items.map((item) => (
-        <div
-          key={item.id}
-          className={cellClass(item)}
-          data-testid={`widget-${item.id}`}
-          style={cellStyle(item)}
-          onPointerDown={(event) => startMove(event, item)}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={() => setDrag(null)}
-        >
-          <div className="dashboard-cell__content">
-            {renderWidget(
-              item,
-              updateWidget,
-              updateOverlay,
-              hideWidget
-            )}
+      <HiddenWidgetList
+        hidden={hidden}
+        show={(item) => {
+          const originalX = item.x;
+          const originalY = item.y;
+          // add the item back to the layout
+          items.push(item);
+          const newHidden = hidden.filter((c) => c.id != item.id);
+          // put it out of bound
+          item.x = -1;
+          item.y = -1;
+          // try to move the item back
+          let newLayout = moveItem(
+            { ...layout, hidden: newHidden },
+            item.id,
+            originalX,
+            originalY,
+          );
+          // if we are unable to find a valid move then we stack the item back on top
+          if (!newLayout) {
+            newLayout = {
+              ...layout,
+              hidden: hidden.filter((c) => c.id != item.id),
+            };
+            item.x = originalX;
+            item.y = originalY;
+          }
+
+          commit(newLayout);
+        }}
+      />
+      <div
+        ref={gridRef}
+        className={`dashboard-grid${plan ? ' dashboard-grid--dragging' : ''} dashboard-background`}
+        style={{
+          // minmax(0, 1fr), not plain 1fr: every column and row keeps exactly the
+          // same size no matter what is inside (plain 1fr grows to fit content).
+          gridTemplateColumns: `repeat(${numberOfCols}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${numberOfRows}, minmax(0, 1fr))`,
+          backgroundSize: `${100 / numberOfCols}% ${100 / numberOfRows}%`,
+        }}
+      >
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className={cellClass(item)}
+            data-testid={`widget-${item.id}`}
+            style={cellStyle(item)}
+            onPointerDown={(event) => startMove(event, item)}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerCancel={() => setDrag(null)}
+          >
+            <div className="dashboard-cell__content">
+              {renderWidget(item, updateWidget, updateOverlay, hideWidget)}
+            </div>
+            {HANDLES.map(({ axis, label }) => (
+              <div
+                key={axis}
+                className={`dashboard-cell__resize dashboard-cell__resize--${axis}`}
+                data-testid={`resize-${axis}-${item.id}`}
+                title={label}
+                onPointerDown={(event) => startResize(event, item, axis)}
+              />
+            ))}
           </div>
-          {HANDLES.map(({ axis, label }) => (
-            <div
-              key={axis}
-              className={`dashboard-cell__resize dashboard-cell__resize--${axis}`}
-              data-testid={`resize-${axis}-${item.id}`}
-              title={label}
-              onPointerDown={(event) => startResize(event, item, axis)}
-            />
-          ))}
-        </div>
-      ))}
-      {dragged && resizeSize && (
-        <div
-          className="dashboard-preview"
-          data-testid="resize-preview"
-          aria-hidden="true"
-          style={placement({ ...dragged, ...resizeSize })}
-        />
-      )}
-      {plan && (
-        <div
-          className={`dashboard-preview${plan.next ? '' : ' dashboard-preview--invalid'}`}
-          data-testid="move-preview"
-          aria-hidden="true"
-          style={placement(plan.item)}
-        />
-      )}
-      {pushed.map((item) => (
-        <div
-          key={item.id}
-          className="dashboard-preview dashboard-preview--pushed"
-          data-testid={`push-preview-${item.id}`}
-          aria-hidden="true"
-          style={placement(item)}
-        />
-      ))}
-    </div>
+        ))}
+        {dragged && resizeSize && (
+          <div
+            className="dashboard-preview"
+            data-testid="resize-preview"
+            aria-hidden="true"
+            style={placement({ ...dragged, ...resizeSize })}
+          />
+        )}
+        {plan && (
+          <div
+            className={`dashboard-preview${plan.next ? '' : ' dashboard-preview--invalid'}`}
+            data-testid="move-preview"
+            aria-hidden="true"
+            style={placement(plan.item)}
+          />
+        )}
+        {pushed.map((item) => (
+          <div
+            key={item.id}
+            className="dashboard-preview dashboard-preview--pushed"
+            data-testid={`push-preview-${item.id}`}
+            aria-hidden="true"
+            style={placement(item)}
+          />
+        ))}
+      </div>
     </>
   );
 }

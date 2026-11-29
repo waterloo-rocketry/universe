@@ -313,13 +313,13 @@ h2 {
 
 /* Custom + / - indicator */
 .hidden_list_container summary::after {
-  content: "+";
+  content: '+';
   font-size: 1.25rem;
   transition: transform 0.25s ease;
 }
 
 .hidden_list_container details[open] summary::after {
-  content: "−";
+  content: '−';
 }
 
 .hidden_list_container details[open]::details-content {

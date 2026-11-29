@@ -141,7 +141,7 @@ interface MenuPosition {
 }
 
 export default function BaseComponent(config: BaseComponentProp) {
-  const widget = registeredWidgets[config.componentType]
+  const widget = registeredWidgets[config.componentType];
   const Widget = widget?.renderingFunction;
   const dataRead = useWidgetDataHandler(
     config.channels,
@@ -220,7 +220,11 @@ export default function BaseComponent(config: BaseComponentProp) {
   const removeWidget = () => {
     setMenu((prev) => ({ ...prev, visible: false }));
     config.requestOverlay(() => {});
-    if (confirm('Are you sure you want to remove this widget?\n\nYou can always "Hide" the widget so you can quickly show it again when you need it.'))
+    if (
+      confirm(
+        'Are you sure you want to remove this widget?\n\nYou can always "Hide" the widget so you can quickly show it again when you need it.',
+      )
+    )
       config.updateConfig();
   };
 
@@ -267,13 +271,13 @@ export default function BaseComponent(config: BaseComponentProp) {
           className="dashboard-popup"
         >
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            <li 
+            <li
               className="dashboard-popup-item"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => {
                 setMenu((prev) => ({ ...prev, visible: false }));
                 config.requestOverlay(() => {});
-                config.hide(config.id)
+                config.hide(config.id);
               }}
             >
               Hide

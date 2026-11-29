@@ -60,7 +60,10 @@ const parseMinMaxConfig = (config?: object): object => {
 /**
  * Register all widgets
  */
-export const registeredWidgets: Record<ComponentType, WidgetRegistry | undefined> = {
+export const registeredWidgets: Record<
+  ComponentType,
+  WidgetRegistry | undefined
+> = {
   'progress-bar': {
     renderingFunction: ProgressBar,
     availableActions: {},

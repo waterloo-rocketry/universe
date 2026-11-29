@@ -42,7 +42,7 @@ export const DEFAULT_LAYOUT: dashboardLayout = {
       w: 16,
       h: 10,
       widgetConfig: {
-        title: "Demo Widget 1",
+        title: 'Demo Widget 1',
         kind: 'progress-bar',
         signalId: ['test.temperature'],
         config: { min: -20, max: 20 },
@@ -55,14 +55,14 @@ export const DEFAULT_LAYOUT: dashboardLayout = {
       w: 16,
       h: 10,
       widgetConfig: {
-        title: "Demo Widget 2",
+        title: 'Demo Widget 2',
         kind: 'progress-bar',
         signalId: ['test.temperature'],
         config: { min: -20, max: 20 },
       },
     },
   ],
-  hidden: []
+  hidden: [],
 };
 
 /** A rectangle of grid cells: top-left corner (x, y) and size (w, h). */

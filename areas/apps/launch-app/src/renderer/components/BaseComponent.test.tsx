@@ -200,6 +200,30 @@ describe('BaseComponent', () => {
     expect(requestOverlay).toHaveBeenCalledWith(expect.any(Function));
   });
 
+  it('hides the selected widget and closes its menu without removing it', () => {
+    renderBase(telemetry(['nominal']));
+    fireEvent.contextMenu(
+      screen.getByRole('region', { name: 'Test pressure' }),
+    );
+    requestOverlay.mockClear();
+
+    fireEvent.click(screen.getByText('Hide'));
+
+    expect(hide).toHaveBeenCalledOnce();
+    expect(hide).toHaveBeenCalledWith('w1');
+    expect(updateConfig).not.toHaveBeenCalled();
+    expect(screen.queryByText('Hide')).not.toBeInTheDocument();
+    expect(requestOverlay).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  it('makes the Hide action available as a keyboard-operable control', () => {
+    renderBase(telemetry(['nominal']));
+    fireEvent.contextMenu(
+      screen.getByRole('region', { name: 'Test pressure' }),
+    );
+    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument();
+  });
+
   it.each([
     { componentType: 'progress-bar', options: ['Gauge', 'Numeric'] },
     { componentType: 'gauge', options: ['Progress Bar', 'Numeric'] },

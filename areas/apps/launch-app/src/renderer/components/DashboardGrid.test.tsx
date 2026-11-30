@@ -243,6 +243,51 @@ describe('DashboardGrid', () => {
       expect(screen.getByTestId('widget-list')).toBeInTheDocument();
       expect(screen.getByText('Hidden Widgets')).toBeInTheDocument();
       expect(onLayoutChange).not.toHaveBeenCalled();
+      const alert = screen.getByText(/No space available for bar/);
+      expect(alert).toHaveAttribute('role', 'alert');
+      expect(alert).toHaveTextContent('1 × 1 grid cells');
+      expect(screen.getByTestId('restore-preview')).toHaveClass(
+        'dashboard-preview--invalid',
+      );
+      expect(screen.getByTestId('restore-preview')).toHaveStyle({
+        gridColumn: '1 / span 1',
+        gridRow: '1 / span 1',
+      });
+    });
+
+    it('shows the full required area and clears the warning after space is freed', () => {
+      const layout: dashboardLayout = {
+        version: 1,
+        numberOfCols: 2,
+        numberOfRows: 2,
+        items: [
+          { ...structuredClone(LAYOUT.items[1]), x: 0, y: 0, w: 2, h: 2 },
+        ],
+        hidden: [
+          { ...structuredClone(LAYOUT.items[0]), x: 0, y: 0, w: 2, h: 2 },
+        ],
+      };
+      renderGrid(layout);
+      openHiddenList();
+      fireEvent.click(screen.getByRole('button', { name: 'Show bar' }));
+      expect(screen.getByText(/No space available for bar/)).toHaveTextContent(
+        '2 × 2 grid cells',
+      );
+      expect(screen.getByTestId('restore-preview')).toHaveStyle({
+        gridColumn: '1 / span 2',
+        gridRow: '1 / span 2',
+      });
+
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      fireEvent.contextMenu(
+        screen.getByTestId('widget-list').querySelector('section')!,
+      );
+      fireEvent.click(screen.getByText('Remove'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('restore-preview')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Show bar' }));
+      expect(screen.getByTestId('widget-bar')).toBeInTheDocument();
+      expect(screen.queryByText('Hidden Widgets')).not.toBeInTheDocument();
     });
   });
 

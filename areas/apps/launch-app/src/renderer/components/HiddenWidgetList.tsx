@@ -53,7 +53,7 @@ export default function HiddenWidgetList(props: HiddenProps) {
                     <td>
                       <button
                         type="button"
-                        aria-label={`Show ${item.widgetConfig.title}`}
+                        aria-label={`Show ${item.widgetConfig.title ?? item.id}`}
                         onClick={() => props.show(item)}
                       >
                         Show

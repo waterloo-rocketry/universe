@@ -218,10 +218,14 @@ describe('BaseComponent', () => {
 
   it('makes the Hide action available as a keyboard-operable control', () => {
     renderBase(telemetry(['nominal']));
-    fireEvent.contextMenu(
-      screen.getByRole('region', { name: 'Test pressure' }),
-    );
-    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument();
+    const widget = screen.getByRole('region', { name: 'Test pressure' });
+    widget.focus();
+    fireEvent.keyDown(widget, { key: 'F10', shiftKey: true });
+    const hideAction = screen.getByRole('button', { name: 'Hide' });
+    hideAction.focus();
+    expect(document.activeElement).toBe(hideAction);
+    fireEvent.click(hideAction);
+    expect(hide).toHaveBeenCalledWith('w1');
   });
 
   it.each([

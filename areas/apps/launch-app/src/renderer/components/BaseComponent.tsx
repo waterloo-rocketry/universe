@@ -188,6 +188,16 @@ export default function BaseComponent(config: BaseComponentProp) {
     });
   };
 
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMenu({ visible: true, x: rect.left, y: rect.bottom });
+    config.requestOverlay(() => {
+      setMenu({ visible: false, x: 0, y: 0 });
+    });
+  };
+
   const signalDefs = channels.map((c) => c?.channel.signal);
   // alternative widgets that this component can be turned to
   const alternatives = useMemo(() => {
@@ -234,6 +244,8 @@ export default function BaseComponent(config: BaseComponentProp) {
       data-widget-id={config.id}
       aria-label={heading}
       onContextMenu={handleContextMenu}
+      onKeyDown={handleMenuKeyDown}
+      tabIndex={0}
     >
       <h3>{heading + suffix}</h3>
       <div className="widget__body">
@@ -271,16 +283,18 @@ export default function BaseComponent(config: BaseComponentProp) {
           className="dashboard-popup"
         >
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            <li
-              className="dashboard-popup-item"
-              onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => {
-                setMenu((prev) => ({ ...prev, visible: false }));
-                config.requestOverlay(() => {});
-                config.hide(config.id);
-              }}
-            >
-              Hide
+            <li>
+              <button
+                type="button"
+                className="dashboard-popup-item dashboard-popup-button"
+                onClick={() => {
+                  setMenu((prev) => ({ ...prev, visible: false }));
+                  config.requestOverlay(() => {});
+                  config.hide(config.id);
+                }}
+              >
+                Hide
+              </button>
             </li>
             <li
               className="dashboard-popup-item"

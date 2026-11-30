@@ -68,6 +68,32 @@ export const DEFAULT_LAYOUT: dashboardLayout = {
         config: { min: -20, max: 20 },
       },
     },
+    {
+      id: 'temperature-progress-bar-3',
+      x: 0,
+      y: 10,
+      w: 16,
+      h: 10,
+      widgetConfig: {
+        title: 'Demo Widget 3',
+        kind: 'progress-bar',
+        signalId: ['test.temperature'],
+        config: { min: -20, max: 20 },
+      },
+    },
+    {
+      id: 'temperature-progress-bar-4',
+      x: 20,
+      y: 10,
+      w: 16,
+      h: 10,
+      widgetConfig: {
+        title: 'Demo Widget 4',
+        kind: 'progress-bar',
+        signalId: ['test.temperature'],
+        config: { min: -20, max: 20 },
+      },
+    },
   ],
   hidden: [],
 };

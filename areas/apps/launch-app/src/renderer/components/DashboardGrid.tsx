@@ -117,6 +117,7 @@ export function DashboardGrid({
   onLayoutChange,
 }: dashboardGridProps) {
   const [layout, setLayout] = useState(initialLayout);
+  const [failedRestore, setFailedRestore] = useState<gridItem | null>(null);
   // State, not a ref: the dragged widget and the preview redraw on every move.
   const [drag, setDrag] = useState<Drag | null>(null);
 
@@ -129,6 +130,7 @@ export function DashboardGrid({
     setSeenLayout(initialLayout);
     setLayout(initialLayout);
     setDrag(null);
+    setFailedRestore(null);
   }
   const gridRef = useRef<HTMLDivElement>(null);
   const { numberOfCols, numberOfRows, items, hidden } = layout;
@@ -148,6 +150,7 @@ export function DashboardGrid({
       return;
     }
     setDrag(null);
+    setFailedRestore(null);
     if (!config)
       setLayout((layout) => ({
         ...layout,
@@ -276,6 +279,7 @@ export function DashboardGrid({
   const commit = (next: dashboardLayout | null) => {
     if (!next || next === layout) return;
     setLayout(next);
+    setFailedRestore(null);
     onLayoutChange?.(next);
   };
 
@@ -374,61 +378,37 @@ export function DashboardGrid({
       return;
     }
 
-    hidden.push(item);
     commit({
       ...layout,
       items: items.filter((c) => c.id != id),
-      hidden: hidden,
+      hidden: [...hidden, item],
     });
   };
 
   const showWidget = (item: gridItem) => {
-    const originalX = item.x;
-    const originalY = item.y;
-    // we first add the widget back to the item list
-    items.push(item);
-    // we filter the hidden list to remove the item
-    const newHidden = hidden.filter((c) => c.id != item.id);
-    /**
-     * The widget's original place might have been occupied.
-     * Therefore we utilize the existing move function to move widget
-     * back to the original place.
-     *
-     * However, if we pass the widget directly it is not going to work because
-     * we are moving the widget from the same place to the same place
-     *
-     * Therefore we first move it outside and move it back.
-     */
-    item.x = -1;
-    item.y = -1;
-    // try to move the item back
-    let newLayout = moveItem(
-      { ...layout, hidden: newHidden },
-      item.id,
-      originalX,
-      originalY,
-    );
-    /**
-     * The move function returns null when there is no move available
-     * In this case our best approach would be to stack the widget
-     * This is not ideal but when no space availabe this is the only thing we can do
-     */
-    if (!newLayout) {
-      newLayout = {
-        ...layout,
-        hidden: hidden.filter((c) => c.id != item.id),
-      };
-      item.x = originalX;
-      item.y = originalY;
-    }
-
-    // commit the new layout
-    commit(newLayout);
+    // Put a copy outside the grid so moveItem checks the saved position for
+    // collisions and pushes neighbours using its normal placement rules.
+    const candidate = {
+      ...layout,
+      items: [...items, { ...item, x: -1, y: -1 }],
+      hidden: hidden.filter((candidate) => candidate.id !== item.id),
+    };
+    const next = moveItem(candidate, item.id, item.x, item.y);
+    if (next) commit(next);
+    else setFailedRestore(item);
   };
 
   return (
     <>
       <HiddenWidgetList hidden={hidden} show={showWidget} />
+      {failedRestore && (
+        <p role="alert">
+          No space available for{' '}
+          {failedRestore.widgetConfig.title ?? failedRestore.id}. This widget
+          requires {failedRestore.w} * {failedRestore.h} grid cells. Make space
+          and try showing it again.
+        </p>
+      )}
       <div
         ref={gridRef}
         className={`dashboard-grid${plan ? ' dashboard-grid--dragging' : ''} dashboard-background`}
@@ -479,6 +459,14 @@ export function DashboardGrid({
             data-testid="move-preview"
             aria-hidden="true"
             style={placement(plan.item)}
+          />
+        )}
+        {failedRestore && (
+          <div
+            className="dashboard-preview dashboard-preview--invalid"
+            data-testid="restore-preview"
+            aria-hidden="true"
+            style={placement(failedRestore)}
           />
         )}
         {pushed.map((item) => (

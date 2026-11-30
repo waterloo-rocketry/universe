@@ -27,6 +27,13 @@ export interface dashboardLayout {
   numberOfCols: number;
   numberOfRows: number;
   items: gridItem[];
+  /**
+   * We choose to leave hidden grid as its own list instead of a boolean field in gridItem
+   * This is because we already have a lot of logics about item collisions and interactions that
+   * assumes everything in the items list are active.
+   * Changing these logics requires a lot of work and is extremely risky, therefore hidden widgets
+   * goes to a dedicated list.
+   */
   hidden: gridItem[];
 }
 

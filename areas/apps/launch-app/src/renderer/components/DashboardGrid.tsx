@@ -382,39 +382,53 @@ export function DashboardGrid({
     });
   };
 
+  const showWidget = (item: gridItem) => {
+    const originalX = item.x;
+    const originalY = item.y;
+    // we first add the widget back to the item list
+    items.push(item);
+    // we filter the hidden list to remove the item
+    const newHidden = hidden.filter((c) => c.id != item.id);
+    /**
+     * The widget's original place might have been occupied.
+     * Therefore we utilize the existing move function to move widget
+     * back to the original place.
+     *
+     * However, if we pass the widget directly it is not going to work because
+     * we are moving the widget from the same place to the same place
+     *
+     * Therefore we first move it outside and move it back.
+     */
+    item.x = -1;
+    item.y = -1;
+    // try to move the item back
+    let newLayout = moveItem(
+      { ...layout, hidden: newHidden },
+      item.id,
+      originalX,
+      originalY,
+    );
+    /**
+     * The move function returns null when there is no move available
+     * In this case our best approach would be to stack the widget
+     * This is not ideal but when no space availabe this is the only thing we can do
+     */
+    if (!newLayout) {
+      newLayout = {
+        ...layout,
+        hidden: hidden.filter((c) => c.id != item.id),
+      };
+      item.x = originalX;
+      item.y = originalY;
+    }
+
+    // commit the new layout
+    commit(newLayout);
+  };
+
   return (
     <>
-      <HiddenWidgetList
-        hidden={hidden}
-        show={(item) => {
-          const originalX = item.x;
-          const originalY = item.y;
-          // add the item back to the layout
-          items.push(item);
-          const newHidden = hidden.filter((c) => c.id != item.id);
-          // put it out of bound
-          item.x = -1;
-          item.y = -1;
-          // try to move the item back
-          let newLayout = moveItem(
-            { ...layout, hidden: newHidden },
-            item.id,
-            originalX,
-            originalY,
-          );
-          // if we are unable to find a valid move then we stack the item back on top
-          if (!newLayout) {
-            newLayout = {
-              ...layout,
-              hidden: hidden.filter((c) => c.id != item.id),
-            };
-            item.x = originalX;
-            item.y = originalY;
-          }
-
-          commit(newLayout);
-        }}
-      />
+      <HiddenWidgetList hidden={hidden} show={showWidget} />
       <div
         ref={gridRef}
         className={`dashboard-grid${plan ? ' dashboard-grid--dragging' : ''} dashboard-background`}

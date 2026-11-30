@@ -245,7 +245,7 @@ describe('DashboardGrid', () => {
       expect(onLayoutChange).not.toHaveBeenCalled();
       const alert = screen.getByText(/No space available for bar/);
       expect(alert).toHaveAttribute('role', 'alert');
-      expect(alert).toHaveTextContent('1 × 1 grid cells');
+      expect(alert).toHaveTextContent('1 * 1 grid cells');
       expect(screen.getByTestId('restore-preview')).toHaveClass(
         'dashboard-preview--invalid',
       );
@@ -271,7 +271,7 @@ describe('DashboardGrid', () => {
       openHiddenList();
       fireEvent.click(screen.getByRole('button', { name: 'Show bar' }));
       expect(screen.getByText(/No space available for bar/)).toHaveTextContent(
-        '2 × 2 grid cells',
+        '2 * 2 grid cells',
       );
       expect(screen.getByTestId('restore-preview')).toHaveStyle({
         gridColumn: '1 / span 2',
@@ -451,7 +451,7 @@ describe('DashboardGrid', () => {
     // Four columns wide would cover the other widget at column 3.
     dragTo(handle('xy'), 300, 0);
     expect(preview()).toHaveStyle({ gridColumn: '1 / span 2' });
-    // The widget's own edge also stops there: 2 columns × 100px.
+    // The widget's own edge also stops there: 2 columns * 100px.
     expect(cellOf('bar')).toHaveStyle({ width: '200px' });
   });
 

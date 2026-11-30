@@ -13,6 +13,7 @@ import {
 const NOW = getMockFixture().timestampMs;
 const updateConfig = vi.fn();
 const requestOverlay = vi.fn();
+const hide = vi.fn();
 
 function telemetry(scenarios: MockScenario[] = [], nowMs = NOW): Telemetry {
   let state = createTelemetryState(MOCK_SIGNALS);
@@ -28,6 +29,7 @@ function renderBase(value: Telemetry, props: Partial<BaseComponentProp> = {}) {
     channels: ['test.pressure'],
     updateConfig,
     requestOverlay,
+    hide,
     ...props,
   };
   return render(
@@ -70,6 +72,7 @@ describe('BaseComponent', () => {
       title: 'Pressure',
       updateConfig,
       requestOverlay,
+      hide,
     };
     const { rerender } = render(
       <TelemetryContext.Provider value={telemetry(['nominal'])}>
@@ -253,6 +256,7 @@ describe('BaseComponent', () => {
       height: 80,
       updateConfig,
       requestOverlay,
+      hide,
     });
     expect(screen.queryByText('Change to Gauge')).not.toBeInTheDocument();
     expect(requestOverlay).toHaveBeenCalledWith(expect.any(Function));
@@ -314,7 +318,7 @@ describe('BaseComponent', () => {
       fireEvent.click(screen.getByText('Remove'));
 
       expect(confirm).toHaveBeenCalledWith(
-        'Are you sure you want to remove this widget?',
+        'Are you sure you want to remove this widget?\n\nYou can always "Hide" the widget so you can quickly show it again when you need it.',
       );
       expect(screen.queryByText('Remove')).not.toBeInTheDocument();
       expect(requestOverlay).toHaveBeenCalledWith(expect.any(Function));

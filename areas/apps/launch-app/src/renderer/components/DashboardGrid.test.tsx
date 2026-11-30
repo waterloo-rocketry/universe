@@ -50,6 +50,7 @@ const LAYOUT: dashboardLayout = {
       },
     },
   ],
+  hidden: [],
 };
 
 function renderGrid(
@@ -425,6 +426,7 @@ describe('DashboardGrid', () => {
           h: 1,
           widgetConfig: missing,
         })),
+        hidden: [],
       };
       const onLayoutChange = vi.fn();
       renderGrid(full, onLayoutChange);

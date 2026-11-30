@@ -1,7 +1,7 @@
 # 4. How it fits together
 
 > [!WARNING]
-> **Draft.** This chapter is part of the draft Orion v1 specification. It is not reviewed or published yet, and anything in it may change.
+> **Draft.** This chapter is part of the draft Orion v1 specification. It has not been reviewed or approved, and anything in it may change.
 
 Status: **Draft**
 

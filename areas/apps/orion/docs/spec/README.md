@@ -1,9 +1,9 @@
 # Orion v1 Specification: Architecture, Interfaces and Data Schema
 
 > [!WARNING]
-> **Draft.** Everything in this specification (every chapter, appendix, `.proto` file and example) is a draft. It is not reviewed or published yet, and anything in it may change. "Decided" below means the team agreed it for this draft, not that the specification is final.
+> **Draft.** Everything in this specification (every chapter, appendix, `.proto` file and example) is a draft. It has not been reviewed or approved, and anything in it may change. "Decided" below means the team agreed it for this draft, not that the specification is final.
 
-Status: **Draft** (final draft, started Wednesday 25 November 2026; last updated Monday 30 November 2026). Not yet published.
+Status: **Draft for review.** First published on Monday 30 November 2026; last updated on Monday 30 November 2026. Not yet approved.
 
 **What it is:** the developers' reference for Orion, Waterloo Rocketry's ground software. It has three parts in one numbered set:
 
@@ -16,7 +16,7 @@ It replaces the interface draft, the CAN Bridge schema draft and the DAQ Source 
 **Where it lives:** in the universe monorepo at `areas/apps/orion/docs/spec/`, as documentation only. Every link is relative to this folder, or starts at the repository root (`/areas/...`).
 
 - **The `.proto` files** aren't in this folder. Every definition is quoted verbatim in [chapter 5](05-wire-contract.md) and listed field by field in [Appendix B](appendix-b-message-reference.md). The draft files are kept with the specification's sources. Under the repository's rule, contract files move into `areas/apis/orion` together with the code that implements them, and that module's copy then becomes the source of truth.
-- **Changes** are discussed and checked before they're copied here, so edit through the specification's maintainer rather than in place. Appendix B is generated from the draft `.proto` files.
+- **Changes** are reviewed before they are made here. Propose changes through the specification's maintainer rather than editing these files directly. Appendix B is generated from the draft `.proto` files.
 
 ## Conventions
 
@@ -62,8 +62,8 @@ It replaces the interface draft, the CAN Bridge schema draft and the DAQ Source 
 
 ## Revision history
 
-Changes made after this specification was first shared are recorded here, with where they landed. Decisions are summarised in plain words; the full records are in [chapter 10](10-decisions.md) and the questions in [chapter 12](12-open-questions.md).
+This section records every change made since the specification was first published, and the sections each change affects. Decisions are summarised in plain language; the full records are in [chapter 10](10-decisions.md), and the open questions in [chapter 12](12-open-questions.md).
 
 | Date | What changed | Where |
 | --- | --- | --- |
-| 30 Nov 2026 | First shared, as a draft for review. | Every file |
+| 30 Nov 2026 | Initial publication, as a draft for review. | All files |

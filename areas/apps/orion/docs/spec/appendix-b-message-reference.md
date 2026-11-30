@@ -1,7 +1,7 @@
 # Appendix B. Message reference
 
 > [!WARNING]
-> **Draft.** This appendix is part of the draft Orion v1 specification. It is not reviewed or published yet, and anything in it may change.
+> **Draft.** This appendix is part of the draft Orion v1 specification. It has not been reviewed or approved, and anything in it may change.
 
 Status: **Draft** (generated from the draft `.proto` files, which are kept with the specification's sources until they move to `areas/apis/orion`; do not edit by hand, regenerate).
 

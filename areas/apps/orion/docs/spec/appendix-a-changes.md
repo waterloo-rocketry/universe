@@ -1,7 +1,7 @@
 # Appendix A. What changed from the earlier drafts
 
 > [!WARNING]
-> **Draft.** This appendix is part of the draft Orion v1 specification. It is not reviewed or published yet, and anything in it may change.
+> **Draft.** This appendix is part of the draft Orion v1 specification. It has not been reviewed or approved, and anything in it may change.
 
 Status: **Draft**
 

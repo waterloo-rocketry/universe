@@ -13,7 +13,9 @@ it.
 
 Orion lives in the universe monorepo as one Go module,
 `github.com/waterloo-rocketry/universe/areas/apps/orion`. It isn't a separate
-repository. What it's built with: [`docs/stack.md`](docs/stack.md).
+repository. What it's built with: [`docs/stack.md`](docs/stack.md). What it
+must do and how it fits together: the draft v1 specification,
+[`docs/spec/`](docs/spec/README.md).
 
 ## Prerequisites
 
@@ -256,7 +258,7 @@ goes in them.
 | `internal/component` | The shared source runtime: drivers, batches, health, catalog, commands, lifecycle |
 | `internal/delivery` | The sender to the Orion Server: reconnecting for every source; acks, backfill and resume for DAQ and CAN |
 | `internal/clock`, `internal/backoff`, `internal/queue`, `internal/console`, `internal/mockfault` | Shared runtime pieces |
-| `docs/` | Design notes |
+| `docs/` | Design notes; `docs/spec/` is the draft v1 specification |
 
 The DAQ source goes in `internal/daqsource`, next to `canbridge`, as
 do RLCS and replay.

@@ -126,7 +126,7 @@ def _field(
                 return f"new ASCII('{name}', {size})"
             case "bitfield":
                 bitfield = data.get_bitfield(cast(str, field.bitfield))
-                # TODO: assuming default bitfield string is *_NOMINAL
+                # assuming default bitfield string is *_NOMINAL
                 bitfield_default = f"{bitfield.prefix}_NOMINAL"
                 return f"new Bitfield('{name}', {size}, '{bitfield_default}', {field.bitfield}_offset)"
             case "enum":
@@ -194,7 +194,6 @@ export const MESSAGE_SID_LEN =
         if field.id == "timestamp":
             # rocketcan does not specify the output name or scale.
             # as a result this is hard-coded into the generator.
-            # TODO: reconcile the legacy time name and scaling with RocketCAN.
             width = cast(int, field.bytes) * 8
             definition = f"new Numeric('{field.id}', {width}, 1 / 1000, false, true, 's')"
         else:

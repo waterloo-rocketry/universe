@@ -1,11 +1,12 @@
 import type { ComponentType as ReactComponentType } from 'react';
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import '../styles/baseComponent.css';
 import type { ChannelData } from '../data/telemetry-context';
 import { useWidgetDataHandler } from '../data/WidgetDataHandler';
 import ProgressBar from './ProgressBar';
 import { Gauge } from './Gauge';
 import NumericWidget from './NumericWidget';
+import { SignalDefinition } from '../../shared/data-source';
 
 /**
  * BaseComponent
@@ -118,7 +119,7 @@ export interface BaseComponentProp {
    * For convenience the parameter is the entire `WidgetConfig`. The function may
    * assume width and height are readonly.
    */
-  updateConfig: (config?: object) => void;
+  updateConfig: (config?: BaseComponentProp) => void;
   /**
    * Unfortunately we cannot provide a way for uniformed overlay rendering
    * because that requires storing a react component as a state, which is an anti-pattern
@@ -167,15 +168,56 @@ interface WidgetRegistry {
   >;
   /** The widget can chose an override message when chanenl errors */
   overrideErrorMessage?: string;
+  /** Whether this widget can handle the channel. Used for type switching */
+  canHandleChannel: (channels: (SignalDefinition | undefined)[]) => boolean;
+  /**
+   * When switch component type, the old compoent's config shall be preserved by best effort.
+   * This function is responsible for preserving the config as much as possible
+   */
+  transformConfig: (config?: object) => object;
+  /**
+   * The display name shown to the operator
+   */
+  displayName: string;
 }
+
+const singleNumeric = (channels: (SignalDefinition | undefined)[]) =>
+  channels.length == 1 && channels[0]?.kind == 'number';
+
+const parseMinMaxConfig = (config?: object): object => {
+  if (!config) return { min: 0, max: 100 };
+  const min = 'min' in config ? (config['min'] as number) : 0;
+  const max = 'max' in config ? (config['max'] as number) : 100;
+  return min < max ? { min, max } : { min: 0, max: 100 };
+};
 
 /**
  * Register all widgets
  */
 const registeredWidgets: Record<ComponentType, WidgetRegistry | undefined> = {
-  'progress-bar': { renderingFunction: ProgressBar, availableActions: {} },
-  gauge: { renderingFunction: Gauge, availableActions: {} },
-  numeric: { renderingFunction: NumericWidget, availableActions: {} },
+  'progress-bar': {
+    renderingFunction: ProgressBar,
+    availableActions: {},
+    canHandleChannel: singleNumeric,
+    transformConfig: parseMinMaxConfig,
+    displayName: 'Progress Bar',
+  },
+  gauge: {
+    renderingFunction: Gauge,
+    availableActions: {},
+    canHandleChannel: singleNumeric,
+    transformConfig: parseMinMaxConfig,
+    displayName: 'Gauge',
+  },
+  numeric: {
+    renderingFunction: NumericWidget,
+    availableActions: {},
+    canHandleChannel: singleNumeric,
+    transformConfig: () => {
+      return {};
+    },
+    displayName: 'Numeric',
+  },
   plot: undefined,
   undefined: undefined,
 };
@@ -219,14 +261,26 @@ export default function BaseComponent(config: BaseComponentProp) {
       x: e.clientX,
       y: e.clientY,
     });
-    config.requestOverlay(() =>
+    config.requestOverlay(() => {
       setMenu({
         visible: false,
         x: 0,
         y: 0,
-      }),
-    );
+      });
+    });
   };
+
+  const signalDefs = channels.map((c) => c?.channel.signal);
+  // alternative widgets that this component can be turned to
+  const alternatives = useMemo(() => {
+    const filtered = Object.entries(registeredWidgets).filter(
+      (key) =>
+        key[0] != config.componentType &&
+        key[1] &&
+        key[1].canHandleChannel(signalDefs),
+    );
+    return filtered as [ComponentType, WidgetRegistry][];
+  }, [config.componentType, signalDefs]);
 
   // Close the popup when clicking anywhere outside of it
   useEffect(() => {
@@ -296,9 +350,6 @@ export default function BaseComponent(config: BaseComponentProp) {
         >
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             <li className="dashboard-popup-item dashboard-popup-not-implemented">
-              Change Type
-            </li>
-            <li className="dashboard-popup-item dashboard-popup-not-implemented">
               Hide
             </li>
             <li
@@ -309,6 +360,31 @@ export default function BaseComponent(config: BaseComponentProp) {
               Remove
             </li>
           </ul>
+          {alternatives.length > 0 && (
+            <>
+              <hr />
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {alternatives.map((alt) => (
+                  <li
+                    key={`action-${config.id}-${alt[0]}`}
+                    className="dashboard-popup-item"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={() => {
+                      setMenu((prev) => ({ ...prev, visible: false }));
+                      config.requestOverlay(() => {});
+                      config.updateConfig({
+                        ...config,
+                        componentType: alt[0],
+                        config: alt[1].transformConfig(config.config),
+                      });
+                    }}
+                  >
+                    {`Change to ${alt[1].displayName}`}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {Object.keys(widget?.availableActions ?? {}).length > 0 && (
             <>
               <hr />
@@ -324,7 +400,8 @@ export default function BaseComponent(config: BaseComponentProp) {
                         config.requestOverlay(() => {});
                         action[1](
                           config.config ?? {},
-                          config.updateConfig,
+                          (o?: object) =>
+                            config.updateConfig({ ...config, config: o }),
                           config.requestOverlay,
                         );
                       }}

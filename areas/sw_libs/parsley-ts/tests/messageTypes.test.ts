@@ -26,7 +26,7 @@ import {
     board_error_bitfield_offset_schema,
 } from '../src/messageTypes.js'
 
-describe('msg_prio', () => {
+describe('prio', () => {
     it('should have 4 priorities', () => {
         expect(Object.keys(prio)).toHaveLength(4)
     })
@@ -78,7 +78,7 @@ describe('msg_type', () => {
     })
 })
 
-describe('board_type_id', () => {
+describe('board_type', () => {
     it('should have 15 board types', () => {
         expect(Object.keys(board_type)).toHaveLength(15)
     })
@@ -98,7 +98,7 @@ describe('board_type_id', () => {
     })
 })
 
-describe('board_inst_id', () => {
+describe('board_inst', () => {
     it('should have 16 board instances', () => {
         expect(Object.keys(board_inst)).toHaveLength(16)
     })

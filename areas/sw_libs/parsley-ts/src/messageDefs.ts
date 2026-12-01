@@ -291,13 +291,15 @@ export type MessagePayload<K extends MessageSchemaKey> = PayloadOf<SchemaOfMessa
 export type MessageMetadata<K extends MessageSchemaKey> =
     ReturnType<SchemaOfMessage<K>['metadataField']['decode']> | number
 
+// Unknown SID enum values are represented as hexadecimal strings.
+type SidEnumValue<K extends string> = K | `0x${string}`
+
 // one parsed message of type K
 type ParsleyMessageEntry<K extends MessageSchemaKey> = {
-    // msg_prio, board_type_id, board_inst_id are a hex code when given unknown enum value
-    msg_prio: keyof typeof prio | (string & {})
+    prio: SidEnumValue<keyof typeof prio>
     msg_type: K
-    board_type_id: keyof typeof board_type | (string & {})
-    board_inst_id: keyof typeof board_inst | (string & {})
+    board_type: SidEnumValue<keyof typeof board_type>
+    board_inst: SidEnumValue<keyof typeof board_inst>
     msg_metadata: MessageMetadata<K>
     data: MessagePayload<K>
 }

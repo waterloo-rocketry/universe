@@ -9,7 +9,6 @@ import {
     METADATA,
     MESSAGE_SID_LEN,
     MSG_FIELD_TIMESTAMP,
-    MessagePayload,
 } from '../src/messageDefs.js'
 import {
     parseToObject,
@@ -24,8 +23,8 @@ import {
     BitstringParser,
 } from '../src/parsers.js'
 import { crc8 } from '../src/crc8.js'
-import { actuator_id, actuator_state, analog_sensor_id, board_inst, board_type, prio } from '../src/messageTypes.js'
-import { bigintToBytes, createMsgSid, encodeFields, FLOAT_TOLERANCE, splitFormatLine } from './utils.js'
+import { actuator_id, actuator_state, analog_sensor_id } from '../src/messageTypes.js'
+import { bigintToBytes, createMsgSid, encodeFields, splitFormatLine } from './utils.js'
 
 function isError<T>(r: T | { error: string }): r is { error: string } & T {
     return r !== null && typeof r === 'object' && 'error' in (r as object)
@@ -134,7 +133,7 @@ describe('formatLine', () => {
 // encodeData — reverse direction
 
 describe('encodeData', () => {
-    it('round-trips a DEBUG_RAW via parseToObject', () => {
+    it('re-encodes a parsed DEBUG_RAW directly', () => {
         const sidBytes = createMsgSid('PRIO_HIGH', 'DEBUG_RAW', 7, 'BOARD_TYPE_ID_POWER', 'BOARD_INST_ID_GROUND')
         const dataBytes = encodeFields([
             [MSG_FIELD_TIMESTAMP, 1.234],
@@ -143,28 +142,10 @@ describe('encodeData', () => {
         const parsed = parseToObject(sidBytes, dataBytes)
         if (isError(parsed)) throw new Error(parsed.error)
 
-        const encoded = encodeData({
-            prio: parsed.msg_prio as keyof typeof prio,
-            msg_type: parsed.msg_type,
-            board_type: parsed.board_type_id as keyof typeof board_type,
-            board_inst: parsed.board_inst_id as keyof typeof board_inst,
-            msg_metadata: parsed.msg_metadata,
-            data: parsed.data as unknown as Record<string, unknown>,
-        })
+        const encoded = encodeData(parsed)
 
-        // Re-parse and compare.
-        const sidRoundtrip = bigintToBytes(encoded.sid, MESSAGE_SID_BYTES)
-        const reparsed = parseToObject(sidRoundtrip, encoded.data)
-        if (isError(reparsed)) throw new Error(reparsed.error)
-
-        expect(reparsed.msg_type).toBe(parsed.msg_type)
-        expect(reparsed.msg_prio).toBe(parsed.msg_prio)
-        expect(reparsed.board_type_id).toBe(parsed.board_type_id)
-        expect(reparsed.board_inst_id).toBe(parsed.board_inst_id)
-        expect(reparsed.msg_metadata).toBe(parsed.msg_metadata)
-        const payload = reparsed.data as MessagePayload<"DEBUG_RAW">
-        expect(Math.abs(payload.time - 1.234)).toBeLessThan(FLOAT_TOLERANCE)
-        expect(payload.raw_data).toBe('wahoo!')
+        expect(bigintToBytes(encoded.sid, MESSAGE_SID_BYTES)).toEqual(sidBytes)
+        expect(encoded.data).toEqual(dataBytes)
     })
 
     it('encodes ACTUATOR_CMD with enum metadata', () => {

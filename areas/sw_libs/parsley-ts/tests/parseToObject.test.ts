@@ -19,7 +19,7 @@ import {
     MSG_FIELD_TIMESTAMP,
     type MessagePayload,
 } from '../src/messageDefs.js'
-import { parseToObject } from '../src/parseToObject.js'
+import { encodeData, parseToObject } from '../src/parseToObject.js'
 import {
     actuator_id,
     actuator_state,
@@ -53,9 +53,9 @@ describe('parseToObject', () => {
         if (isError(result)) throw new Error(`unexpected error: ${result.error}`)
 
         expect(result.msg_type).toBe('GENERAL_BOARD_STATUS')
-        expect(result.board_type_id).toBe('BOARD_TYPE_ID_RLCS_RELAY')
-        expect(result.board_inst_id).toBe('BOARD_INST_ID_GROUND')
-        expect(result.msg_prio).toBe('PRIO_HIGH')
+        expect(result.board_type).toBe('BOARD_TYPE_ID_RLCS_RELAY')
+        expect(result.board_inst).toBe('BOARD_INST_ID_GROUND')
+        expect(result.prio).toBe('PRIO_HIGH')
         expect(result.msg_metadata).toBe(0)
         const payload = result.data as MessagePayload<"GENERAL_BOARD_STATUS">
         expect(Math.abs(payload.time - 1.234)).toBeLessThan(FLOAT_TOLERANCE)
@@ -73,9 +73,9 @@ describe('parseToObject', () => {
         if (isError(result)) throw new Error(`unexpected error: ${result.error}`)
 
         expect(result.msg_type).toBe('DEBUG_RAW')
-        expect(result.board_type_id).toBe('BOARD_TYPE_ID_GPS')
-        expect(result.board_inst_id).toBe('BOARD_INST_ID_ROCKET')
-        expect(result.msg_prio).toBe('PRIO_LOW')
+        expect(result.board_type).toBe('BOARD_TYPE_ID_GPS')
+        expect(result.board_inst).toBe('BOARD_INST_ID_ROCKET')
+        expect(result.prio).toBe('PRIO_LOW')
         expect(result.msg_metadata).toBe(0)
         expect(result.data).not.toBeNull()
         const payload = result.data as MessagePayload<"DEBUG_RAW">
@@ -304,8 +304,7 @@ describe('parseToObject', () => {
         if (isError(result)) expect(result.error).toContain('error')
     })
 
-    it('softens bad board_type_id to hexified string but still returns success', () => {
-        // Manually build SID with board_type_id = 0x1F (invalid)
+    it('round-trips an unknown board_type as a hex string', () => {
         const bs = new BitString()
         const [prioBits, prioLen] = PRIO.encode('PRIO_LOW')
         const [typeBits, typeLen] = MESSAGE_TYPE.encode('LEDS_ON')
@@ -314,15 +313,17 @@ describe('parseToObject', () => {
         bs.push(0x1fn, BOARD_TYPE.length)
         bs.push(0x00n, BOARD_INST.length)
         bs.push(0x00n, METADATA.length)
-        const sid = bigintToBytes(bs.pop(MESSAGE_SID_LEN), Math.ceil(MESSAGE_SID_LEN / 8))
+        const sid = bs.pop(MESSAGE_SID_LEN)
+        const data = encodeFields([[MSG_FIELD_TIMESTAMP, 0]])
 
-        const result = parseToObject(sid, encodeFields([[MSG_FIELD_TIMESTAMP, 0]]))
+        const result = parseToObject(sid, data)
         if (isError(result)) throw new Error(`unexpected error: ${result.error}`)
 
-        expect(String(result.board_type_id)).toBe('0x1F')
-        expect(String(result.board_inst_id)).toBe('BOARD_INST_ID_ANY')
-        expect(result.msg_prio).toBe('PRIO_LOW')
+        expect(String(result.board_type)).toBe('0x1F')
+        expect(String(result.board_inst)).toBe('BOARD_INST_ID_ANY')
+        expect(result.prio).toBe('PRIO_LOW')
         expect(result.msg_type).toBe('LEDS_ON')
+        expect(encodeData(result)).toEqual({ sid, data })
     })
 
     it('returns ParsleyError on truncated msg_data', () => {
@@ -342,14 +343,14 @@ describe('parseToObject', () => {
         if (isError(result)) {
             expect(result.error).toContain('error')
             // SID-level fields must survive even on payload-decode failure (PR #66).
-            expect(result.msg_prio).toBe('PRIO_MEDIUM')
-            expect(result.board_type_id).toBe('BOARD_TYPE_ID_ALTIMETER')
-            expect(result.board_inst_id).toBe('BOARD_INST_ID_ANY')
+            expect(result.prio).toBe('PRIO_MEDIUM')
+            expect(result.board_type).toBe('BOARD_TYPE_ID_ALTIMETER')
+            expect(result.board_inst).toBe('BOARD_INST_ID_ANY')
         }
     })
 
-    it('ParsleyError carries msg_prio for unknown msg_type', () => {
-        // SID with valid msg_prio bits but msg_type = 0x7F (out of range).
+    it('ParsleyError carries prio for unknown msg_type', () => {
+        // SID with valid prio bits but msg_type = 0x7F (out of range).
         const bs = new BitString()
         const [prioBits, prioLen] = PRIO.encode('PRIO_LOW')
         bs.push(prioBits, prioLen)
@@ -364,17 +365,17 @@ describe('parseToObject', () => {
         const result = parseToObject(sid, new Uint8Array())
         expect(isError(result)).toBe(true)
         if (isError(result)) {
-            expect(result.msg_prio).toBe('PRIO_LOW')
+            expect(result.prio).toBe('PRIO_LOW')
         }
     })
 
-    it('early errors (short SID) use empty msg_prio', () => {
+    it('early errors (short SID) use empty prio', () => {
         const result = parseToObject(new Uint8Array(), new Uint8Array())
         expect(isError(result)).toBe(true)
-        if (isError(result)) expect(result.msg_prio).toBe('')
+        if (isError(result)) expect(result.prio).toBe('')
     })
 
-    it('softens bad board_inst_id to hexified string but still returns success', () => {
+    it('softens bad board_inst to hexified string but still returns success', () => {
         const bs = new BitString()
         const [prioBits, prioLen] = PRIO.encode('PRIO_LOW')
         const [typeBits, typeLen] = MESSAGE_TYPE.encode('LEDS_ON')
@@ -382,15 +383,15 @@ describe('parseToObject', () => {
         bs.push(typeBits, typeLen)
         const [btBits, btLen] = BOARD_TYPE.encode('BOARD_TYPE_ID_GPS')
         bs.push(btBits, btLen)
-        bs.push(0x1fn, BOARD_INST.length) // invalid board_inst_id
+        bs.push(0x1fn, BOARD_INST.length) // invalid board_inst
         bs.push(0x00n, METADATA.length)
         const sid = bigintToBytes(bs.pop(MESSAGE_SID_LEN), Math.ceil(MESSAGE_SID_LEN / 8))
 
         const result = parseToObject(sid, encodeFields([[MSG_FIELD_TIMESTAMP, 0]]))
         if (isError(result)) throw new Error(`unexpected error: ${result.error}`)
 
-        expect(String(result.board_type_id)).toBe('BOARD_TYPE_ID_GPS')
-        expect(String(result.board_inst_id)).toBe('0x1F')
+        expect(String(result.board_type)).toBe('BOARD_TYPE_ID_GPS')
+        expect(String(result.board_inst)).toBe('0x1F')
         expect(result.msg_type).toBe('LEDS_ON')
     })
 

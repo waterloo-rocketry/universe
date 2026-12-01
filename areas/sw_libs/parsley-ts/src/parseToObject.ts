@@ -22,7 +22,6 @@ import {
 } from './messageDefs.js'
 import type { MessageSchemaKey, MessageSchema, ParsleyMessage } from './messageDefs.js'
 import type { ParsleyError } from './schemas.js'
-import type { prio, board_type, board_inst } from './messageTypes.js'
 
 // SID is exactly 29 bits, transported in 4 bytes (3 leading pad bits).
 export const MESSAGE_SID_BYTES = Math.ceil(MESSAGE_SID_LEN / 8)
@@ -37,7 +36,7 @@ function hexify(bytes: Uint8Array): string {
     )
 }
 
-function safeDecode(field: Enum, raw: bigint): string {
+function safeDecode<K extends string>(field: Enum<string, K>, raw: bigint): K | `0x${string}` {
     try {
         return field.decode(raw)
     } catch {
@@ -96,9 +95,9 @@ export function parseToObject(
         const sidRepr = msgSidIn instanceof Uint8Array ? hexify(msgSidIn) : String(msgSidIn)
         const dataRepr = msgDataIn instanceof Uint8Array ? hexify(msgDataIn) : String(msgDataIn)
         return {
-            msg_prio: '',
-            board_type_id: sidRepr,
-            board_inst_id: sidRepr,
+            prio: '',
+            board_type: sidRepr,
+            board_inst: sidRepr,
             msg_type: sidRepr,
             msg_metadata: 0,
             msg_data: dataRepr,
@@ -108,9 +107,9 @@ export function parseToObject(
 
     // Catch-all error builder for early SID failures (prio not yet known).
     const earlyError = (err: unknown): ParsleyError => ({
-        msg_prio: '',
-        board_type_id: hexify(msgSid),
-        board_inst_id: hexify(msgSid),
+        prio: '',
+        board_type: hexify(msgSid),
+        board_inst: hexify(msgSid),
         msg_type: hexify(msgSid),
         msg_metadata: 0,
         msg_data: hexify(msgData),
@@ -157,9 +156,9 @@ export function parseToObject(
         msgSchema = MESSAGE_SCHEMAS[msg_type] // guarenteed to have a key in MESSAGE_TYPE (enforced by satisfies)
     } catch (err) {
         return {
-            msg_prio: prio,
-            board_type_id: board_type,
-            board_inst_id: board_inst,
+            prio,
+            board_type,
+            board_inst,
             msg_type: hexify(new Uint8Array(typeRawToBytes(typeRaw))),
             msg_metadata: metadataNumeric,
             msg_data: hexify(msgData),
@@ -180,9 +179,9 @@ export function parseToObject(
         data = decodeMessage(msgSchema, new BitString(msgData))
     } catch (err) {
         return {
-            msg_prio: prio,
-            board_type_id: board_type,
-            board_inst_id: board_inst,
+            prio,
+            board_type,
+            board_inst,
             msg_type,
             msg_metadata,
             msg_data: hexify(msgData),
@@ -191,10 +190,10 @@ export function parseToObject(
     }
 
     return {
-        msg_prio: prio,
+        prio,
         msg_type,
-        board_type_id: board_type,
-        board_inst_id: board_inst,
+        board_type,
+        board_inst,
         msg_metadata,
         data,
     } as ParsleyMessage
@@ -214,7 +213,7 @@ function typeRawToBytes(raw: bigint): number[] {
 
 // formatLine — pretty-print a parsed message (mirrors Python format_line)
 
-const MSG_PRIO_LEN      = Math.max(...Object.keys(PRIO.map_key_val).map((k) => k.length))
+const PRIO_LEN          = Math.max(...Object.keys(PRIO.map_key_val).map((k) => k.length))
 const MSG_TYPE_LEN      = Math.max(...Object.keys(MESSAGE_TYPE.map_key_val).map((k) => k.length))
 const BOARD_TYPE_LEN = Math.max(...Object.keys(BOARD_TYPE.map_key_val).map((k) => k.length))
 const BOARD_INST_LEN = Math.max(...Object.keys(BOARD_INST.map_key_val).map((k) => k.length))
@@ -231,10 +230,10 @@ function padRight(s: string, len: number): string {
 
 export function formatLine(parsed: ParsleyMessage): string {
     const header =
-        `[ ${padRight(parsed.msg_prio, MSG_PRIO_LEN)}` +
+        `[ ${padRight(parsed.prio, PRIO_LEN)}` +
         ` ${padRight(parsed.msg_type, MSG_TYPE_LEN)}` +
-        ` ${padRight(parsed.board_type_id, BOARD_TYPE_LEN)}` +
-        ` ${padRight(parsed.board_inst_id, BOARD_INST_LEN)}` +
+        ` ${padRight(parsed.board_type, BOARD_TYPE_LEN)}` +
+        ` ${padRight(parsed.board_inst, BOARD_INST_LEN)}` +
         ` ${padRight(String(parsed.msg_metadata), MSG_METADATA_LEN)} ]`
 
     let body = ''
@@ -250,13 +249,23 @@ export function formatLine(parsed: ParsleyMessage): string {
 
 // encodeData — reverse direction: parsed object -> (sid, msgData)
 
-export interface ParsedMessageLike {
-    prio: keyof typeof prio
-    msg_type: MessageSchemaKey
-    board_type: keyof typeof board_type
-    board_inst: keyof typeof board_inst
+export interface ParsedMessageLike
+    extends Pick<ParsleyMessage, 'prio' | 'msg_type' | 'board_type' | 'board_inst'> {
     msg_metadata: string | number
     data: Record<string, unknown>
+}
+
+function encodeSidEnum(field: Enum, value: string): [bigint, number] {
+    if (Object.hasOwn(field.map_key_val, value) || !/^0x[0-9a-fA-F]+$/.test(value)) {
+        return field.encode(value)
+    }
+
+    // Unknown SID enum values decode as hex strings. Preserve their original bits.
+    const raw = BigInt(value)
+    if (raw >= (1n << BigInt(field.length))) {
+        throw new Error(`Value "${value}" does not fit in ${field.length} bits for "${field.name}"`)
+    }
+    return [raw, field.length]
 }
 
 export function encodeData(parsed: ParsedMessageLike): { sid: bigint; data: Uint8Array } {
@@ -267,10 +276,10 @@ export function encodeData(parsed: ParsedMessageLike): { sid: bigint; data: Uint
 
     // ---- Build SID ----
     const sidBits = new BitString()
-    sidBits.push(...PRIO.encode(parsed.prio))
+    sidBits.push(...encodeSidEnum(PRIO, parsed.prio))
     sidBits.push(...MESSAGE_TYPE.encode(parsed.msg_type))
-    sidBits.push(...BOARD_TYPE.encode(parsed.board_type))
-    sidBits.push(...BOARD_INST.encode(parsed.board_inst))
+    sidBits.push(...encodeSidEnum(BOARD_TYPE, parsed.board_type))
+    sidBits.push(...encodeSidEnum(BOARD_INST, parsed.board_inst))
     // If the metadata field is an Enum but the caller passed a raw int, fall back
     // to the 8-bit numeric METADATA encoding — mirrors parsley PR #66.
     if (msgSchema.metadataField instanceof Enum && typeof parsed.msg_metadata === 'number') {

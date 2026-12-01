@@ -95,13 +95,15 @@ export type MessagePayload<K extends MessageSchemaKey> = PayloadOf<SchemaOfMessa
 export type MessageMetadata<K extends MessageSchemaKey> =
     ReturnType<SchemaOfMessage<K>['metadataField']['decode']> | number
 
+// Unknown SID enum values are represented as hexadecimal strings.
+type SidEnumValue<K extends string> = K | `0x$${string}`
+
 // one parsed message of type K
 type ParsleyMessageEntry<K extends MessageSchemaKey> = {
-    // msg_prio, board_type_id, board_inst_id are a hex code when given unknown enum value
-    msg_prio: keyof typeof $name_msg_prio | (string & {})
+    prio: SidEnumValue<keyof typeof $name_prio>
     msg_type: K
-    board_type_id: keyof typeof $name_board_type_id | (string & {})
-    board_inst_id: keyof typeof $name_board_inst_id | (string & {})
+    board_type: SidEnumValue<keyof typeof $name_board_type>
+    board_inst: SidEnumValue<keyof typeof $name_board_inst>
     msg_metadata: MessageMetadata<K>
     data: MessagePayload<K>
 }
@@ -161,14 +163,11 @@ def render(data: RocketCAN) -> str:
     if any(f.bits <= 0 for f in sid):
         raise RocketCANError(f"{data.sid.yaml_path}.fields", "SID field widths must be positive")
 
-    names["msg_prio"] = data.sid.get_field("prio").enum
-    names["board_type_id"] = data.sid.get_field("board_type").enum
-    names["board_inst_id"] = data.sid.get_field("board_inst").enum
+    names["prio"] = data.sid.get_field("prio").enum
+    names["board_type"] = data.sid.get_field("board_type").enum
+    names["board_inst"] = data.sid.get_field("board_inst").enum
     metadata_sid = data.sid.get_field("metadata")
 
-    # TODO: update parsley-ts imports MESSAGE_PRIO, BOARD_TYPE_ID,
-    # BOARD_INST_ID, and MESSAGE_METADATA to use RocketCAN field names.
-    # Parsed message properties still use the old parsley-ts names as well.
     sid_field_defs = []
     exports = [field.name.upper() for field in sid]
     for field, export in zip(sid, exports):

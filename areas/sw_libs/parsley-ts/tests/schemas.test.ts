@@ -4,9 +4,9 @@ import { ParsleyErrorSchema } from '../src/schemas.js'
 describe('ParsleyErrorSchema', () => {
     it('should validate a well-formed error', () => {
         const result = ParsleyErrorSchema.safeParse({
-            msg_prio: 'HIGH',
-            board_type_id: 'INJECTOR',
-            board_inst_id: 'ROCKET',
+            prio: 'HIGH',
+            board_type: 'INJECTOR',
+            board_inst: 'ROCKET',
             msg_type: 'ACTUATOR_CMD',
             msg_metadata: 0,
             msg_data: '0xABCD',
@@ -17,9 +17,9 @@ describe('ParsleyErrorSchema', () => {
 
     it('should accept string msg_metadata in error', () => {
         const result = ParsleyErrorSchema.safeParse({
-            msg_prio: 'MEDIUM',
-            board_type_id: 'ANY',
-            board_inst_id: 'ANY',
+            prio: 'MEDIUM',
+            board_type: 'ANY',
+            board_inst: 'ANY',
             msg_type: 'SENSOR_ANALOG16',
             msg_metadata: 'SENSOR_5V_VOLT',
             msg_data: '0x00',
@@ -30,9 +30,9 @@ describe('ParsleyErrorSchema', () => {
 
     it('should reject msg_metadata with invalid types', () => {
         const base = {
-            msg_prio: 'LOW',
-            board_type_id: 'ANY',
-            board_inst_id: 'ANY',
+            prio: 'LOW',
+            board_type: 'ANY',
+            board_inst: 'ANY',
             msg_type: 'LEDS_ON',
             msg_data: '0x00',
             error: 'bad metadata',
@@ -43,10 +43,10 @@ describe('ParsleyErrorSchema', () => {
         }
     })
 
-    it('should reject an error missing msg_prio', () => {
+    it('should reject an error missing prio', () => {
         const result = ParsleyErrorSchema.safeParse({
-            board_type_id: 'INJECTOR',
-            board_inst_id: 'ROCKET',
+            board_type: 'INJECTOR',
+            board_inst: 'ROCKET',
             msg_type: 'ACTUATOR_CMD',
             msg_metadata: 0,
             msg_data: '0xABCD',

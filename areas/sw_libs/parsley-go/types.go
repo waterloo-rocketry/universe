@@ -44,7 +44,6 @@ type MsgType Enum
 
 // it might be better to use bitfield as a pointer because this struct is quite large, and copying it will have some overheads
 type Bitfield struct {
-	Value
 	Raw     uint64   // the whole value, nothing lost
 	Set     []string // named bits that are set, in bit order: ["5V_OVER_CURR", "IO_ERROR"]
 	Unknown uint64   // set bits with no name in the yaml

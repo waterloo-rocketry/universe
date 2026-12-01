@@ -147,6 +147,12 @@ func TestSkippedScans(t *testing.T) {
 			nChannels: 1,
 			want:      []bool{false, true, false},
 		},
+		{
+			name:      "zero channels returns nil",
+			values:    []float64{1, 2, 3},
+			nChannels: 0,
+			want:      nil,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

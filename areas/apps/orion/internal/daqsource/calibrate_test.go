@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -179,4 +180,53 @@ func TestReferenceValues(t *testing.T) {
 			t.Errorf("thermistor Unit() = %q, want %q", c.Unit(), DegC)
 		}
 	})
+}
+
+// TestApplyNaN covers the non-finite guard on both curves: a NaN voltage
+// reading must yield no value, never a NaN passed off as a real reading
+func TestApplyNaN(t *testing.T) {
+	cals := map[string]Calibration{
+		"linear":     NewLinear(250, -125, PSI),
+		"thermistor": NewThermistor(5, 10000, 3434, 0.099524),
+	}
+	for name, c := range cals {
+		t.Run(name, func(t *testing.T) {
+			if got, ok := c.Apply(math.NaN()); ok {
+				t.Errorf("Apply(NaN): got (%v, true), want no value", got)
+			}
+		})
+	}
+}
+
+// TestFromConfig covers FromConfig for each variant: the returned calibration
+// must carry the config's parameters, checked through Unit and Apply
+func TestFromConfig(t *testing.T) {
+	t.Run("linear", func(t *testing.T) {
+		c := FromConfig(CalibrationConfig{Linear: &linearCal{slope: 250, offset: -125, unit: PSI}})
+		if c.Unit() != PSI {
+			t.Errorf("Unit() = %q, want %q", c.Unit(), PSI)
+		}
+		if got, ok := c.Apply(2.9496); !ok || !closeEnough(got, 612.4) {
+			t.Errorf("Apply(2.9496) = (%v, %v), want (612.4, true)", got, ok)
+		}
+	})
+
+	t.Run("thermistor", func(t *testing.T) {
+		c := FromConfig(CalibrationConfig{Thermistor: &thermistorCal{supplyV: 5, seriesOhm: 10000, betaK: 3434, rInfOhm: 0.099524}})
+		if c.Unit() != DegC {
+			t.Errorf("Unit() = %q, want %q", c.Unit(), DegC)
+		}
+		if got, ok := c.Apply(2.5); !ok || !closeEnough(got, 24.999886277653047) {
+			t.Errorf("Apply(2.5) = (%v, %v), want (24.9998…, true)", got, ok)
+		}
+	})
+}
+
+// TestText covers Text() on the thermistor (linear's Text is already checked
+// in TestReferenceValues). It need only be human-readable and name the unit.
+func TestText(t *testing.T) {
+	c := NewThermistor(5, 10000, 3434, 0.099524)
+	if got := c.Text(); got == "" || !strings.Contains(got, string(DegC)) {
+		t.Errorf("Text() = %q, want a non-empty description containing the unit %q", got, DegC)
+	}
 }

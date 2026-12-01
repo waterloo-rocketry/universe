@@ -7,8 +7,7 @@ A code generator that reads a `rocketcan.yaml` CAN message definition and produc
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then run from the repository root:
 
 ```bash
-cd areas/dev_tools/gen-parsley
-uv sync
+uv sync --project areas/dev_tools/gen-parsley
 ```
 
 ## Running
@@ -36,7 +35,7 @@ Validation was tested with Node.js 24 and TypeScript 5.9.3. Regular generation w
 
 Run this command from the repository root to install the parsley-ts dependencies, including its TypeScript dev dependency.
 
-```sh
+```bash
 npm --prefix areas/sw_libs/parsley-ts ci --include=dev
 ```
 
@@ -48,7 +47,7 @@ For a standalone install of `gen-parsley` or a different checkout, set `GEN_PARS
 
 Set the variable in PowerShell.
 
-```powershell
+```bash
 $env:GEN_PARSLEY_TS_PROJECT = 'C:\path\to\parsley-ts'
 ```
 
@@ -70,11 +69,17 @@ The CLI writes `messageTypes.ts` and `messageDefs.ts`, copies them into a tempor
 
 ## Testing
 
-Run tests from the project directory with `uv run pytest`.
+Run the generator's default pytest suite from the repository root. It collects only the unit tests.
 
-To type-check the full parsley-ts package and run its tests against generated files, install its dependencies, then set `GEN_PARSLEY_ROCKETCAN` to the path of a RocketCAN YAML file before running pytest. For example, in PowerShell:
-
-```powershell
-$env:GEN_PARSLEY_ROCKETCAN = 'path/to/rocketcan.yaml'
-uv run pytest
+```bash
+uv run --directory areas/dev_tools/gen-parsley pytest
 ```
+
+To opt in to the integration checks, install Node.js and the parsley-ts dev dependencies, then target `tests/integration/` explicitly and pass a RocketCAN YAML file with `--rocketcan`. Relative YAML paths are resolved from the shell's working directory. This example uses a `rocketcan` checkout next to `universe`.
+
+```bash
+npm --prefix areas/sw_libs/parsley-ts ci --include=dev
+uv run --project areas/dev_tools/gen-parsley pytest areas/dev_tools/gen-parsley/tests/integration --rocketcan ../rocketcan/rocketcan.yaml
+```
+
+The integration checks type-check freshly generated definitions, verify that a deliberate type error is reported, and run the parsley-ts test suite against the generated definitions. They use temporary copies of parsley-ts, so the checked-in definitions stay untouched.

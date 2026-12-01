@@ -155,12 +155,12 @@ func TestReadPutInt(t *testing.T) {
 }
 
 func TestReadIntIncorrectLength(t *testing.T) {
-	_, err := readUint([]byte{})
+	_, err := readInt([]byte{})
 	if err == nil {
 		t.Error("readInt failed to identify incorrect input")
 	}
 
-	_, err = readUint([]byte{0, 0, 0, 0, 0, 0, 0, 0, 0})
+	_, err = readInt([]byte{0, 0, 0, 0, 0, 0, 0, 0, 0})
 	if err == nil {
 		t.Error("readInt failed to identify incorrect input")
 	}
@@ -212,7 +212,7 @@ func TestDecode(t *testing.T) {
 	uintF := &UintSpec{FieldBase{"TEST_STATE", 3}, "kPa"}
 	val, iss, err = decodeField(uintF, b)
 
-	u, ok := val.(UInt)
+	u, ok := val.(Uint)
 	if !ok || u != 0x123456 || iss != nil || err != nil {
 		t.Error("IntSpec failed to parse")
 	}
@@ -227,6 +227,18 @@ func TestDecode(t *testing.T) {
 	if iss == nil || err != nil {
 		t.Error("decodeField failed to identify unknown enum")
 	}
+	e, ok := val.(Enum)
+	if !ok {
+		t.Error("decodeField failed to preserve unknown enum as Enum")
+	}
+
+	if e.Known() {
+		t.Error("decodeField treat unknown value as known enum")
+	}
+
+	if e.Number() != 0x12 {
+		t.Errorf("decodeField failed to preserve original number. Got: %X", e.Number())
+	}
 
 	b[0] = 1
 	val, iss, err = decodeField(enumF, b)
@@ -239,5 +251,11 @@ func TestDecode(t *testing.T) {
 	val, iss, err = decodeField(unknownF, b)
 	if err == nil {
 		t.Errorf("decodeField failed to identify unknown spec")
+	}
+
+	// test bad frame
+	val, iss, err = decodeField(intF, []byte{})
+	if err == nil {
+		t.Error("decodeField failed to report error on bad frame")
 	}
 }

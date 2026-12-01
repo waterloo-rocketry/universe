@@ -43,7 +43,14 @@ func NewLinear(slope float64, offset float64, unit Unit) Calibration {
 }
 
 func (c linearCal) Apply(v float64) (float64, bool) {
-	return c.slope*v + c.offset, true
+	value := c.slope*v + c.offset
+	// in normal use v is finite and #92 validates slope/offset, so this never
+	// trips; the guard keeps linear consistent with thermistor if a bad config
+	// (e.g. an infinite slope) ever produces a non-finite value
+	if math.IsNaN(value) || math.IsInf(value, 0) {
+		return math.NaN(), false
+	}
+	return value, true
 }
 func (c linearCal) Unit() Unit {
 	return c.unit

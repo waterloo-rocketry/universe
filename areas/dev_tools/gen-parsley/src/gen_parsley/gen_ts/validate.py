@@ -101,4 +101,9 @@ def validate_typescript(out_dir: Path) -> str | None:
     except (OSError, ValueError):
         return None
     version = metadata.get("version") if isinstance(metadata, dict) else None
-    return version if isinstance(version, str) else None
+
+    if isinstance(version, str):
+        return f"type-check passed (TypeScript {version})"
+    else:
+        return "TypeScript type-check passed"
+

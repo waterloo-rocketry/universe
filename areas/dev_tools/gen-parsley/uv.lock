@@ -93,23 +93,23 @@ name = "gen-parsley"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "pytest-cov" },
     { name = "strictyaml" },
 ]
 
 [package.dev-dependencies]
 dev = [
     { name = "pytest" },
+    { name = "pytest-cov" },
 ]
 
 [package.metadata]
-requires-dist = [
-    { name = "pytest-cov", specifier = ">=7.1.0" },
-    { name = "strictyaml", specifier = ">=1.7.3" },
-]
+requires-dist = [{ name = "strictyaml", specifier = ">=1.7.3" }]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.2.0" }]
+dev = [
+    { name = "pytest", specifier = ">=9.2.0" },
+    { name = "pytest-cov", specifier = ">=7.1.0" },
+]
 
 [[package]]
 name = "iniconfig"

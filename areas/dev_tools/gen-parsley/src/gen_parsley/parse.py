@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import MISSING, fields, is_dataclass
 from pathlib import Path
 from typing import Literal, Union, get_args, get_origin, get_type_hints
@@ -38,33 +38,45 @@ def _check_unique(items: Iterable[YAMLObject], key_name: str) -> None:
         visited.add(key)
 
 
+def _lookup_reference[T](
+    name: str | None,
+    lookup: Callable[[str], T],
+    *,
+    where: str,
+    unknown_message: str,
+    missing_message: str = "reference is required",
+) -> T:
+    if name is None:
+        raise RocketCANError(where, missing_message)
+    try:
+        return lookup(name)
+    except KeyError:
+        raise RocketCANError(where, unknown_message) from None
+
+
 def _validate_field(field: Field, data: RocketCAN, *, metadata: bool = False) -> None:
-    path = field.yaml_path
+    where = field.yaml_path
     if field.bytes is None and not metadata:
-        raise RocketCANError(f"{path}.bytes", "field requires a byte width")
+        raise RocketCANError(f"{where}.bytes", "field requires a byte width")
     if field.bytes is not None and field.bytes <= 0:
-        raise RocketCANError(f"{path}.bytes", "byte width must be positive")
+        raise RocketCANError(f"{where}.bytes", "byte width must be positive")
 
     if field.type == "enum":
-        if field.enum is None:
-            raise RocketCANError(f"{path}.enum", "enum field requires an enum name")
-        try:
-            data.get_enum(field.enum)
-        except KeyError:
-            raise RocketCANError(
-                f"{path}.enum", f"cannot find enum named {field.enum!r}"
-            ) from None
+        _lookup_reference(
+            field.enum,
+            data.get_enum,
+            where=f"{where}.enum",
+            missing_message="enum field requires an enum name",
+            unknown_message=f"cannot find enum named {field.enum!r}",
+        )
     elif field.type == "bitfield":
-        if field.bitfield is None:
-            raise RocketCANError(
-                f"{path}.bitfield", "bitfield field requires a bitfield name"
-            )
-        try:
-            data.get_bitfield(field.bitfield)
-        except KeyError:
-            raise RocketCANError(
-                f"{path}.bitfield", f"cannot find bitfield named {field.bitfield!r}"
-            ) from None
+        _lookup_reference(
+            field.bitfield,
+            data.get_bitfield,
+            where=f"{where}.bitfield",
+            missing_message="bitfield field requires a bitfield name",
+            unknown_message=f"cannot find bitfield named {field.bitfield!r}",
+        )
 
 
 def _validate_rocketcan(data: RocketCAN) -> None:
@@ -85,41 +97,43 @@ def _validate_rocketcan(data: RocketCAN) -> None:
         if field.index <= 0:
             raise RocketCANError(f"{field.yaml_path}.index", "index must be positive")
         if field.type == "enum":
-            if field.enum is None:
-                raise RocketCANError(f"{field.yaml_path}.enum", "enum field requires an enum name")
-            try:
-                data.get_enum(field.enum)
-            except KeyError:
-                raise RocketCANError(f"{field.yaml_path}.enum", f"cannot find enum named {field.enum!r}") from None
+            _lookup_reference(
+                field.enum,
+                data.get_enum,
+                where=f"{field.yaml_path}.enum",
+                missing_message="enum field requires an enum name",
+                unknown_message=f"cannot find enum named {field.enum!r}",
+            )
 
     for field in data.message_fields:
         _validate_field(field, data)
     for message in data.messages:
         _check_unique(message.fields, "index")
-        for item in message.fields:
-            if item.index is None or item.index <= 0:
-                raise RocketCANError(f"{item.yaml_path}.index", "index must be positive")
-            if isinstance(item, RefField):
-                try:
-                    data.get_message_field(item.ref)
-                except KeyError:
-                    raise RocketCANError(
-                        f"{item.yaml_path}.ref",
-                        f"cannot find message field {item.ref!r}",
-                    ) from None
+        for field in message.fields:
+            if field.index is None or field.index <= 0:
+                raise RocketCANError(
+                    f"{field.yaml_path}.index", "index must be positive"
+                )
+            if isinstance(field, RefField):
+                _lookup_reference(
+                    field.ref,
+                    data.get_message_field,
+                    where=f"{field.yaml_path}.ref",
+                    unknown_message=f"cannot find message field {field.ref!r}",
+                )
+            else:
+                _validate_field(field, data)
         if message.metadata is not None:
             _validate_field(message.metadata, data, metadata=True)
-        for field in message.fields:
-            if isinstance(field, Field):
-                _validate_field(field, data)
 
 
 def _convert(cls: type, value, where: str = "root"):
     origin = get_origin(cls)
     if cls is type(None):
-        if value is not None:
+        if value is None or value == "null":
+            return None
+        else:
             raise RocketCANError(where, "cannot convert non-None value to NoneType")
-        return None
     elif origin is Literal:
         if value not in get_args(cls):
             raise RocketCANError(
@@ -187,8 +201,6 @@ def _from_dict(cls: type, data, where: str = "root"):
         if present:
             key = present[0]
             value = data[key]
-            if cls.__name__ == "Message" and f.name == "metadata" and value == "null":
-                value = None
             kwargs[f.name] = _convert(hints[f.name], value, f"{where}.{key}")
         elif f.default is MISSING and f.default_factory is MISSING:
             raise RocketCANError(where, f"missing required key {hyphenated!r}")

@@ -4,17 +4,17 @@ version = "0.1.0"
 description = "Generate Parsley configs from RocketCAN!"
 readme = "README.md"
 authors = [
-    { name = "asherhe", email = "35799436+asherhe@users.noreply.github.com" }
+    { name = "Waterloo Rocketry", email = "contact@waterloorocketry.com" }
 ]
 requires-python = ">=3.14"
 dependencies = [
-    "pytest-cov>=7.1.0",
     "strictyaml>=1.7.3",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
 ]
 
 [project.scripts]

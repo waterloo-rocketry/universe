@@ -4,7 +4,7 @@ import pkgutil
 import sys
 from pathlib import Path
 
-from gen_parsley.errors import ValidationError
+from gen_parsley.errors import RocketCANError, ValidationError
 from gen_parsley.parse import load_rocketcan
 
 
@@ -65,7 +65,11 @@ def main():
 
     args = parser.parse_args()
 
-    data = load_rocketcan(args.path)
+    try:
+        data = load_rocketcan(args.path)
+    except RocketCANError as exc:
+        print(exc, file=sys.stderr)
+        sys.exit(1)
 
     out_dir = args.out
     if out_dir is None:
@@ -77,14 +81,10 @@ def main():
 
     if args.validate:
         try:
-            ts_version = generator.validate()
+            print(generator.validate())
         except ValidationError as exc:
             print(exc, file=sys.stderr)
             sys.exit(1)
-        if ts_version:
-            print(f"type-check passed (TypeScript {ts_version})")
-        else:
-            print("TypeScript type-check passed")
 
     print(f"configs written to {out_dir}")
 

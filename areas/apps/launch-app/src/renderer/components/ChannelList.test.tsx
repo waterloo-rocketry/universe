@@ -18,6 +18,7 @@ const MONITOR_LAYOUT: dashboardLayout = {
   numberOfCols: 1,
   numberOfRows: 1,
   items: [],
+  hidden: [],
 };
 
 function renderList(frame?: DataFrame, nowMs = getMockFixture().timestampMs) {

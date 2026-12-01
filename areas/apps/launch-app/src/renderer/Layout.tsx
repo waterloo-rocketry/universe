@@ -8,6 +8,7 @@ import { ComponentType } from './components/BaseComponent';
 // when there is more widget they should be added into widgetconfig type
 export interface widgetConfig {
   kind: ComponentType;
+  title?: string;
   signalId: string[];
   config: object;
 }
@@ -26,6 +27,14 @@ export interface dashboardLayout {
   numberOfCols: number;
   numberOfRows: number;
   items: gridItem[];
+  /**
+   * We choose to leave hidden grid as its own list instead of a boolean field in gridItem
+   * This is because we already have a lot of logics about item collisions and interactions that
+   * assumes everything in the items list are active.
+   * Changing these logics requires a lot of work and is extremely risky, therefore hidden widgets
+   * goes to a dedicated list.
+   */
+  hidden: gridItem[];
 }
 
 export const DEFAULT_LAYOUT: dashboardLayout = {
@@ -34,18 +43,33 @@ export const DEFAULT_LAYOUT: dashboardLayout = {
   numberOfRows: 20,
   items: [
     {
-      id: 'temperature-progress-bar',
+      id: 'temperature-progress-bar-1',
       x: 0,
       y: 0,
       w: 16,
       h: 10,
       widgetConfig: {
+        title: 'Demo Widget 1',
+        kind: 'progress-bar',
+        signalId: ['test.temperature'],
+        config: { min: -20, max: 20 },
+      },
+    },
+    {
+      id: 'temperature-progress-bar-2',
+      x: 20,
+      y: 0,
+      w: 16,
+      h: 10,
+      widgetConfig: {
+        title: 'Demo Widget 2',
         kind: 'progress-bar',
         signalId: ['test.temperature'],
         config: { min: -20, max: 20 },
       },
     },
   ],
+  hidden: [],
 };
 
 /** A rectangle of grid cells: top-left corner (x, y) and size (w, h). */

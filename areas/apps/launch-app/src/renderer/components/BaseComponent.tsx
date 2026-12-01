@@ -1,12 +1,8 @@
-import type { ComponentType as ReactComponentType } from 'react';
 import { useState, useRef, useEffect, useMemo } from 'react';
 import '../styles/baseComponent.css';
 import type { ChannelData } from '../data/telemetry-context';
 import { useWidgetDataHandler } from '../data/WidgetDataHandler';
-import ProgressBar from './ProgressBar';
-import { Gauge } from './Gauge';
-import NumericWidget from './NumericWidget';
-import { SignalDefinition } from '../../shared/data-source';
+import { registeredWidgets, WidgetRegistry } from '../data/WidgetRegistry';
 
 /**
  * BaseComponent
@@ -132,6 +128,10 @@ export interface BaseComponentProp {
    * To cancel the overlay, invoke this without parameters
    */
   requestOverlay: (callback?: () => void) => void;
+  /**
+   * hide the current widegt
+   */
+  hide: (id: string) => void;
 }
 
 interface MenuPosition {
@@ -139,88 +139,6 @@ interface MenuPosition {
   x: number;
   y: number;
 }
-
-/**
- * The registry widgets must provide when registering themselves.
- */
-interface WidgetRegistry {
-  /**
-   * The rendering function of the widget
-   * @param props the property as described
-   * @returns the rendered widget
-   */
-  renderingFunction: ReactComponentType<WidgetProps>;
-  /**
-   * The available actions (configs) the widget can perform.
-   * When the user chose an action, the corresponding function is called.
-   *
-   * A function to update the config is also supplied.
-   *
-   * There is also an additional function to set an overlay to display the widget's settings screen.
-   */
-  availableActions: Record<
-    string,
-    (
-      config: object,
-      updateConfig: (config: object) => void,
-      requestOverlay: (callback?: () => void) => void,
-    ) => void
-  >;
-  /** The widget can chose an override message when chanenl errors */
-  overrideErrorMessage?: string;
-  /** Whether this widget can handle the channel. Used for type switching */
-  canHandleChannel: (channels: (SignalDefinition | undefined)[]) => boolean;
-  /**
-   * When switch component type, the old compoent's config shall be preserved by best effort.
-   * This function is responsible for preserving the config as much as possible
-   */
-  transformConfig: (config?: object) => object;
-  /**
-   * The display name shown to the operator
-   */
-  displayName: string;
-}
-
-const singleNumeric = (channels: (SignalDefinition | undefined)[]) =>
-  channels.length == 1 && channels[0]?.kind == 'number';
-
-const parseMinMaxConfig = (config?: object): object => {
-  if (!config) return { min: 0, max: 100 };
-  const min = 'min' in config ? (config['min'] as number) : 0;
-  const max = 'max' in config ? (config['max'] as number) : 100;
-  return min < max ? { min, max } : { min: 0, max: 100 };
-};
-
-/**
- * Register all widgets
- */
-const registeredWidgets: Record<ComponentType, WidgetRegistry | undefined> = {
-  'progress-bar': {
-    renderingFunction: ProgressBar,
-    availableActions: {},
-    canHandleChannel: singleNumeric,
-    transformConfig: parseMinMaxConfig,
-    displayName: 'Progress Bar',
-  },
-  gauge: {
-    renderingFunction: Gauge,
-    availableActions: {},
-    canHandleChannel: singleNumeric,
-    transformConfig: parseMinMaxConfig,
-    displayName: 'Gauge',
-  },
-  numeric: {
-    renderingFunction: NumericWidget,
-    availableActions: {},
-    canHandleChannel: singleNumeric,
-    transformConfig: () => {
-      return {};
-    },
-    displayName: 'Numeric',
-  },
-  plot: undefined,
-  undefined: undefined,
-};
 
 export default function BaseComponent(config: BaseComponentProp) {
   const widget = registeredWidgets[config.componentType];
@@ -270,6 +188,16 @@ export default function BaseComponent(config: BaseComponentProp) {
     });
   };
 
+  const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+    e.preventDefault();
+    const rect = e.currentTarget.getBoundingClientRect();
+    setMenu({ visible: true, x: rect.left, y: rect.bottom });
+    config.requestOverlay(() => {
+      setMenu({ visible: false, x: 0, y: 0 });
+    });
+  };
+
   const signalDefs = channels.map((c) => c?.channel.signal);
   // alternative widgets that this component can be turned to
   const alternatives = useMemo(() => {
@@ -302,7 +230,11 @@ export default function BaseComponent(config: BaseComponentProp) {
   const removeWidget = () => {
     setMenu((prev) => ({ ...prev, visible: false }));
     config.requestOverlay(() => {});
-    if (confirm('Are you sure you want to remove this widget?'))
+    if (
+      confirm(
+        'Are you sure you want to remove this widget?\n\nYou can always "Hide" the widget so you can quickly show it again when you need it.',
+      )
+    )
       config.updateConfig();
   };
 
@@ -312,6 +244,8 @@ export default function BaseComponent(config: BaseComponentProp) {
       data-widget-id={config.id}
       aria-label={heading}
       onContextMenu={handleContextMenu}
+      onKeyDown={handleMenuKeyDown}
+      tabIndex={0}
     >
       <h3>{heading + suffix}</h3>
       <div className="widget__body">
@@ -349,8 +283,18 @@ export default function BaseComponent(config: BaseComponentProp) {
           className="dashboard-popup"
         >
           <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            <li className="dashboard-popup-item dashboard-popup-not-implemented">
-              Hide
+            <li>
+              <button
+                type="button"
+                className="dashboard-popup-item dashboard-popup-button"
+                onClick={() => {
+                  setMenu((prev) => ({ ...prev, visible: false }));
+                  config.requestOverlay(() => {});
+                  config.hide(config.id);
+                }}
+              >
+                Hide
+              </button>
             </li>
             <li
               className="dashboard-popup-item"

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardGrid } from './DashboardGrid';
 import { applyFrame, createTelemetryState } from '../data/channel-store';
@@ -50,13 +50,14 @@ const LAYOUT: dashboardLayout = {
       },
     },
   ],
+  hidden: [],
 };
 
 function renderGrid(
   layout = LAYOUT,
   onLayoutChange?: (layout: dashboardLayout) => void,
 ) {
-  render(
+  return render(
     <TelemetryContext.Provider value={telemetry}>
       <DashboardGrid layout={layout} onLayoutChange={onLayoutChange} />
     </TelemetryContext.Provider>,
@@ -68,6 +69,17 @@ const handle = (axis: 'x' | 'y' | 'xy', id = 'bar') =>
 /** The cell (grid item) that holds a widget's resize handles. */
 const cellOf = (id: string) => handle('xy', id).parentElement!;
 const preview = () => screen.queryByTestId('resize-preview');
+
+function hideWidget(id: string) {
+  fireEvent.contextMenu(
+    screen.getByTestId(`widget-${id}`).querySelector('section')!,
+  );
+  fireEvent.click(screen.getByText('Hide'));
+}
+
+function openHiddenList() {
+  fireEvent.click(screen.getByText('Hidden Widgets'));
+}
 
 /** Presses on a handle at (0, 0) and moves the pointer to (x, y). */
 function dragTo(target: HTMLElement, x: number, y: number) {
@@ -100,6 +112,183 @@ describe('DashboardGrid', () => {
       gridRow: '1 / span 1',
     });
     expect(preview()).not.toBeInTheDocument();
+  });
+
+  describe('hidden widgets', () => {
+    it('moves only the selected widget into the hidden list and reports the layout', () => {
+      const layout = structuredClone(LAYOUT);
+      const onLayoutChange = vi.fn();
+      renderGrid(layout, onLayoutChange);
+      expect(screen.queryByText('Hidden Widgets')).not.toBeInTheDocument();
+
+      hideWidget('bar');
+
+      expect(screen.queryByTestId('widget-bar')).not.toBeInTheDocument();
+      expect(screen.getByTestId('widget-list')).toBeInTheDocument();
+      expect(onLayoutChange).toHaveBeenCalledOnce();
+      expect(
+        onLayoutChange.mock.calls[0][0].items.map(
+          (item: { id: string }) => item.id,
+        ),
+      ).toEqual(['list']);
+      expect(onLayoutChange.mock.calls[0][0].hidden).toEqual([layout.items[0]]);
+      openHiddenList();
+      const row = screen.getByRole('row', {
+        name: /Component Progress Bar test.pressure Show/,
+      });
+      expect(
+        within(row).getByRole('button', { name: /Show/ }),
+      ).toBeInTheDocument();
+    });
+
+    it('restores a widget to its original cells with its type, channels, and config', () => {
+      const layout = structuredClone(LAYOUT);
+      const onLayoutChange = vi.fn();
+      renderGrid(layout, onLayoutChange);
+      hideWidget('bar');
+      openHiddenList();
+      fireEvent.click(screen.getByRole('button', { name: /Show/ }));
+
+      expect(cellOf('bar')).toHaveStyle({
+        gridColumn: '1 / span 1',
+        gridRow: '1 / span 1',
+      });
+      expect(
+        screen.getByTestId('widget-bar').querySelector('section'),
+      ).toHaveClass('widget--progress-bar');
+      expect(screen.queryByText('Hidden Widgets')).not.toBeInTheDocument();
+      expect(onLayoutChange).toHaveBeenCalledTimes(2);
+      expect(onLayoutChange.mock.calls[1][0].hidden).toEqual([]);
+      expect(
+        onLayoutChange.mock.calls[1][0].items.find(
+          (item: { id: string }) => item.id === 'bar',
+        ).widgetConfig,
+      ).toEqual(layout.items[0].widgetConfig);
+    });
+
+    it('tracks multiple hidden widgets independently', () => {
+      const layout = structuredClone(LAYOUT);
+      layout.items[0].widgetConfig.title = 'Pressure';
+      layout.items[1].widgetConfig.title = 'Temperature';
+      renderGrid(layout);
+      hideWidget('bar');
+      hideWidget('list');
+      openHiddenList();
+      expect(screen.getAllByRole('button', { name: /Show/ })).toHaveLength(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Show Pressure' }));
+      expect(screen.getByTestId('widget-bar')).toBeInTheDocument();
+      expect(screen.queryByTestId('widget-list')).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Show Temperature' }),
+      ).toBeInTheDocument();
+    });
+
+    it('does not mutate the layout prop when hiding a widget', () => {
+      const layout = structuredClone(LAYOUT);
+      const original = structuredClone(layout);
+      const onLayoutChange = vi.fn();
+      renderGrid(layout, onLayoutChange);
+      hideWidget('bar');
+
+      expect(layout).toEqual(original);
+    });
+
+    it('does not mutate the hidden layout or previous callback snapshot when restoring', () => {
+      const layout = structuredClone(LAYOUT);
+      const onLayoutChange = vi.fn();
+      renderGrid(layout, onLayoutChange);
+      hideWidget('bar');
+      const hiddenSnapshot = structuredClone(onLayoutChange.mock.calls[0][0]);
+      openHiddenList();
+      fireEvent.click(screen.getByRole('button', { name: /Show/ }));
+
+      expect(onLayoutChange.mock.calls[0][0]).toEqual(hiddenSnapshot);
+    });
+
+    it('pushes an occupant aside when restoring into a taken cell', () => {
+      const layout = structuredClone(LAYOUT);
+      const onLayoutChange = vi.fn();
+      const view = renderGrid(layout, onLayoutChange);
+      hideWidget('bar');
+      // Supply a newer layout with another widget now occupying the old cell.
+      const occupied = structuredClone(
+        onLayoutChange.mock.calls[0][0],
+      ) as dashboardLayout;
+      occupied.items[0].x = 0;
+      view.rerender(
+        <TelemetryContext.Provider value={telemetry}>
+          <DashboardGrid layout={occupied} onLayoutChange={onLayoutChange} />
+        </TelemetryContext.Provider>,
+      );
+      openHiddenList();
+      fireEvent.click(screen.getByRole('button', { name: /Show/ }));
+      expect(cellOf('bar')).toHaveStyle({ gridColumn: '1 / span 1' });
+      expect(cellOf('list')).toHaveStyle({ gridColumn: '2 / span 1' });
+      expect(onLayoutChange.mock.lastCall?.[0].hidden).toEqual([]);
+    });
+
+    it('keeps a widget hidden when no collision-free cell exists', () => {
+      const layout: dashboardLayout = {
+        version: 1,
+        numberOfCols: 1,
+        numberOfRows: 1,
+        items: [{ ...structuredClone(LAYOUT.items[1]), x: 0, y: 0 }],
+        hidden: [{ ...structuredClone(LAYOUT.items[0]), x: 0, y: 0 }],
+      };
+      const onLayoutChange = vi.fn();
+      renderGrid(layout, onLayoutChange);
+      openHiddenList();
+      fireEvent.click(screen.getByRole('button', { name: /Show/ }));
+      expect(screen.queryByTestId('widget-bar')).not.toBeInTheDocument();
+      expect(screen.getByTestId('widget-list')).toBeInTheDocument();
+      expect(screen.getByText('Hidden Widgets')).toBeInTheDocument();
+      expect(onLayoutChange).not.toHaveBeenCalled();
+      const alert = screen.getByText(/No space available for bar/);
+      expect(alert).toHaveAttribute('role', 'alert');
+      expect(alert).toHaveTextContent('1 * 1 grid cells');
+      expect(screen.getByTestId('restore-preview')).toHaveClass(
+        'dashboard-preview--invalid',
+      );
+      expect(screen.getByTestId('restore-preview')).toHaveStyle({
+        gridColumn: '1 / span 1',
+        gridRow: '1 / span 1',
+      });
+    });
+
+    it('shows the full required area and clears the warning after space is freed', () => {
+      const layout: dashboardLayout = {
+        version: 1,
+        numberOfCols: 2,
+        numberOfRows: 2,
+        items: [
+          { ...structuredClone(LAYOUT.items[1]), x: 0, y: 0, w: 2, h: 2 },
+        ],
+        hidden: [
+          { ...structuredClone(LAYOUT.items[0]), x: 0, y: 0, w: 2, h: 2 },
+        ],
+      };
+      renderGrid(layout);
+      openHiddenList();
+      fireEvent.click(screen.getByRole('button', { name: 'Show bar' }));
+      expect(screen.getByText(/No space available for bar/)).toHaveTextContent(
+        '2 * 2 grid cells',
+      );
+      expect(screen.getByTestId('restore-preview')).toHaveStyle({
+        gridColumn: '1 / span 2',
+        gridRow: '1 / span 2',
+      });
+
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      fireEvent.contextMenu(
+        screen.getByTestId('widget-list').querySelector('section')!,
+      );
+      fireEvent.click(screen.getByText('Remove'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('restore-preview')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Show bar' }));
+      expect(screen.getByTestId('widget-bar')).toBeInTheDocument();
+      expect(screen.queryByText('Hidden Widgets')).not.toBeInTheDocument();
+    });
   });
 
   it('removes only the selected widget after confirmation', () => {
@@ -262,7 +451,7 @@ describe('DashboardGrid', () => {
     // Four columns wide would cover the other widget at column 3.
     dragTo(handle('xy'), 300, 0);
     expect(preview()).toHaveStyle({ gridColumn: '1 / span 2' });
-    // The widget's own edge also stops there: 2 columns × 100px.
+    // The widget's own edge also stops there: 2 columns * 100px.
     expect(cellOf('bar')).toHaveStyle({ width: '200px' });
   });
 
@@ -425,6 +614,7 @@ describe('DashboardGrid', () => {
           h: 1,
           widgetConfig: missing,
         })),
+        hidden: [],
       };
       const onLayoutChange = vi.fn();
       renderGrid(full, onLayoutChange);

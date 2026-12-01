@@ -14,6 +14,7 @@ function setup(signalId = 'test.pressure') {
         channels={[signalId]}
         updateConfig={() => {}}
         requestOverlay={() => {}}
+        hide={() => {}}
       />
     </TelemetryProvider>,
   );

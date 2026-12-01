@@ -5,6 +5,7 @@ import sys
 import pytest
 
 from gen_parsley import cli
+from gen_parsley.errors import ValidationError
 from .test_parse import ROCKETCAN_YAML
 
 
@@ -43,5 +44,54 @@ def test_cli_default_output_and_module_entrypoint(tmp_path, monkeypatch):
     with pytest.warns(RuntimeWarning, match='found in sys.modules'):
         runpy.run_module('gen_parsley.cli', run_name='__main__')
     assert (tmp_path / 'messageDefs.ts').is_file()
+
+
+def test_cli_without_validate_does_not_validate(tmp_path, monkeypatch, capsys):
+    schema = tmp_path / 'schema.yaml'
+    schema.write_text(ROCKETCAN_YAML, encoding='utf-8')
+
+    def _boom(self):
+        raise AssertionError('validate() must not run without --validate')
+
+    monkeypatch.setattr(cli, 'available_targets', lambda: ['ts'])
+    from gen_parsley.gen_ts.generator import Generator
+    monkeypatch.setattr(Generator, 'validate', _boom)
+    monkeypatch.setattr(sys, 'argv', ['gen-parsley', str(schema), '-t', 'ts', '-o', str(tmp_path)])
+    cli.main()
+    assert str(tmp_path) in capsys.readouterr().out
+
+
+def test_cli_validate_success(tmp_path, monkeypatch, capsys):
+    schema = tmp_path / 'schema.yaml'
+    schema.write_text(ROCKETCAN_YAML, encoding='utf-8')
+    monkeypatch.setattr(cli, 'available_targets', lambda: ['ts'])
+    from gen_parsley.gen_ts.generator import Generator
+    monkeypatch.setattr(Generator, 'validate', lambda self: '5.9.3')
+    monkeypatch.setattr(sys, 'argv', ['gen-parsley', str(schema), '-t', 'ts', '-o', str(tmp_path), '--validate'])
+    cli.main()
+    out = capsys.readouterr().out
+    assert 'type-check passed' in out
+    assert '5.9.3' in out
+
+
+def test_cli_validate_failure_exits_nonzero_and_leaves_files(tmp_path, monkeypatch, capsys):
+    schema = tmp_path / 'schema.yaml'
+    schema.write_text(ROCKETCAN_YAML, encoding='utf-8')
+    monkeypatch.setattr(cli, 'available_targets', lambda: ['ts'])
+    from gen_parsley.gen_ts.generator import Generator
+
+    def _fail(self):
+        raise ValidationError('messageDefs.ts(3,7): error TS2322: Type mismatch')
+
+    monkeypatch.setattr(Generator, 'validate', _fail)
+    monkeypatch.setattr(sys, 'argv', ['gen-parsley', str(schema), '-t', 'ts', '-o', str(tmp_path), '--validate'])
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 1
+    captured = capsys.readouterr()
+    assert 'messageDefs.ts(3,7): error TS2322' in captured.err
+    # Generated files remain on failure.
+    assert (tmp_path / 'messageDefs.ts').is_file()
+    assert (tmp_path / 'messageTypes.ts').is_file()
 
 

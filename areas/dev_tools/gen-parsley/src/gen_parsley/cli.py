@@ -1,8 +1,10 @@
 import argparse
 import importlib
 import pkgutil
+import sys
 from pathlib import Path
 
+from gen_parsley.errors import ValidationError
 from gen_parsley.parse import load_rocketcan
 
 
@@ -50,6 +52,16 @@ def main():
         type=folder_path,
         help="Output folder for generated files",
     )
+    parser.add_argument(
+        "--validate",
+        action="store_true",
+        help=(
+            "After generating, type-check the output in a temporary copy of parsley-ts. "
+            "Requires Node.js on PATH and a writable parsley-ts project with its npm dependencies "
+            "installed. Set GEN_PARSLEY_TS_PROJECT to use a different checkout. "
+            "Generated files are left in place if validation fails."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -62,7 +74,17 @@ def main():
     gen_target = importlib.import_module(f".gen_{args.target}", package=__package__)
     generator = gen_target.Generator(out_dir)
     generator.generate(data)
-    generator.validate()
+
+    if args.validate:
+        try:
+            ts_version = generator.validate()
+        except ValidationError as exc:
+            print(exc, file=sys.stderr)
+            sys.exit(1)
+        if ts_version:
+            print(f"type-check passed (TypeScript {ts_version})")
+        else:
+            print("TypeScript type-check passed")
 
     print(f"configs written to {out_dir}")
 

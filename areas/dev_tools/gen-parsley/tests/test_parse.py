@@ -8,13 +8,12 @@ from strictyaml.exceptions import StrictYAMLError
 
 from gen_parsley import models
 from gen_parsley.errors import RocketCANError
-from gen_parsley.gen_ts import message_defs, message_types
 from gen_parsley.parse import _convert, _validate_rocketcan, load_rocketcan
 
 
 @dataclass(frozen=True, kw_only=True)
 class Sample:
-    ts_name: str
+    field_name: str
     width: int | None = None
     tags: list[str] = field(default_factory=list)
     label: str = "none"
@@ -251,37 +250,37 @@ def test_union_bad_literal_reports_both_member_failures():
 
 
 def test_from_dict_accepts_hyphenated_key():
-    assert _convert(Sample, {"ts-name": "a"}) == Sample(ts_name="a")
+    assert _convert(Sample, {"field-name": "a"}) == Sample(field_name="a")
 
 
 def test_from_dict_accepts_underscored_key():
-    assert _convert(Sample, {"ts_name": "a"}) == Sample(ts_name="a")
+    assert _convert(Sample, {"field_name": "a"}) == Sample(field_name="a")
 
 
 def test_from_dict_rejects_both_spellings():
-    with pytest.raises(RocketCANError, match="both 'ts-name' and 'ts_name' given"):
-        _convert(Sample, {"ts-name": "a", "ts_name": "b"})
+    with pytest.raises(RocketCANError, match="both 'field-name' and 'field_name' given"):
+        _convert(Sample, {"field-name": "a", "field_name": "b"})
 
 
 def test_from_dict_rejects_unknown_key_typo():
     with pytest.raises(RocketCANError, match=r"^root: unknown key\(s\) \['widht'\]"):
-        _convert(Sample, {"ts-name": "a", "widht": "2"})
+        _convert(Sample, {"field-name": "a", "widht": "2"})
 
 
 def test_from_dict_missing_required_key_names_yaml_key_and_path():
-    with pytest.raises(RocketCANError, match=r"^messages\[0\]: missing required key 'ts-name'"):
+    with pytest.raises(RocketCANError, match=r"^messages\[0\]: missing required key 'field-name'"):
         _convert(Sample, {}, where="messages[0]")
 
 
 def test_from_dict_uses_default_for_missing_optional_key():
-    assert _convert(Sample, {"ts-name": "a"}) == Sample(ts_name="a", width=None, label="none")
+    assert _convert(Sample, {"field-name": "a"}) == Sample(field_name="a", width=None, label="none")
 
 
 def test_from_dict_uses_default_factory_for_missing_key():
-    assert _convert(Sample, {"ts-name": "a"}).tags == []
+    assert _convert(Sample, {"field-name": "a"}).tags == []
 
 
-@pytest.mark.parametrize("value", ["ts-name: a", ["ts-name"], 5])
+@pytest.mark.parametrize("value", ["field-name: a", ["field-name"], 5])
 def test_from_dict_rejects_non_mapping_input(value):
     with pytest.raises(RocketCANError, match="expected a mapping"):
         _convert(Sample, value, where="messages[0]")
@@ -292,7 +291,7 @@ def test_from_dict_child_error_path_uses_yaml_key():
         RocketCANError,
         match=r"^messages\[0\]\.width: no union member matched 'zz': invalid integer 'zz'",
     ):
-        _convert(Sample, {"ts-name": "a", "width": "zz"}, where="messages[0]")
+        _convert(Sample, {"field-name": "a", "width": "zz"}, where="messages[0]")
 
 
 # ---------------------------------------------------------------- RocketCAN models
@@ -300,41 +299,6 @@ def test_from_dict_child_error_path_uses_yaml_key():
 
 def _message_doc(**overrides):
     doc = {"name": "LEDS_OFF", "id": "0x20", "fields": []}
-    doc.update(overrides)
-    return doc
-
-
-def _rocketcan_doc(**overrides):
-    doc = {
-        "sid": {"fields": [
-            {"name": "prio", "index": "1", "bits": "2", "type": "enum", "enum": "STATE"},
-            {"name": "message_type", "index": "2", "bits": "7", "type": "message_type"},
-            {"name": "board_type", "index": "3", "bits": "6", "type": "enum", "enum": "STATE"},
-            {"name": "board_inst", "index": "4", "bits": "6", "type": "enum", "enum": "STATE"},
-            {"name": "metadata", "index": "5", "bits": "8", "type": "metadata"},
-        ]},
-        "message_fields": [{"id": "ts", "name": "state", "type": "enum", "enum": "STATE", "bytes": "1"}],
-        "messages": [
-            {
-                "name": "LEDS_OFF",
-                "desc": "turn off",
-                "id": "0x20",
-                "metadata": {"name": "ts", "type": "uint", "bytes": "1"},
-                "fields": [
-                    {"name": "state", "type": "enum", "enum": "STATE", "bytes": "1", "index": "1"},
-                    {"ref": "ts", "index": "2"},
-                ],
-            }
-        ],
-        "enums": [
-            {
-                "name": "STATE",
-                "prefix": "S",
-                "members": [{"name": "OFF", "value": "0", "doc_link": "http://x"}],
-            }
-        ],
-        "bitfields": [{"name": "FLAGS", "prefix": "F", "bits": [{"name": "B0", "bit": "0"}]}],
-    }
     doc.update(overrides)
     return doc
 
@@ -377,8 +341,8 @@ EXPECTED_DOC_ROCKETCAN = models.RocketCAN(
 )
 
 
-def test_full_rocketcan_document_converts_to_models():
-    assert _convert(models.RocketCAN, _rocketcan_doc()) == EXPECTED_DOC_ROCKETCAN
+def test_full_rocketcan_document_converts_to_models(rocketcan_doc):
+    assert _convert(models.RocketCAN, rocketcan_doc) == EXPECTED_DOC_ROCKETCAN
 
 
 def test_yaml_path_is_parser_owned():
@@ -389,10 +353,9 @@ def test_yaml_path_is_parser_owned():
         _convert(models.Field, {"name": "state", "type": "uint", "yaml-path": "fake"})
 
 
-def test_getters_use_keys_and_report_internal_misses():
-    doc = _rocketcan_doc()
-    doc["message_fields"][0]["id"] = "shared"
-    data = _convert(models.RocketCAN, doc)
+def test_getters_use_keys_and_report_internal_misses(rocketcan_doc):
+    rocketcan_doc["message_fields"][0]["id"] = "shared"
+    data = _convert(models.RocketCAN, rocketcan_doc)
     assert data.get_enum("STATE").name == "STATE"
     assert data.get_bitfield("FLAGS").name == "FLAGS"
     assert data.get_message_field("shared").name == "state"
@@ -400,83 +363,75 @@ def test_getters_use_keys_and_report_internal_misses():
         data.get_enum("MISSING")
 
 
-def test_validation_reports_missing_enum_at_reference():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"][0]["enum"] = "MISSING"
+def test_validation_reports_missing_enum_at_reference(rocketcan_doc):
+    rocketcan_doc["messages"][0]["fields"][0]["enum"] = "MISSING"
 
     with pytest.raises(RocketCANError, match=r"^root\.messages\[0\]\.fields\[0\]\.enum: cannot find enum"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_validation_reports_missing_bitfield_at_reference():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"][0] = {
+def test_validation_reports_missing_bitfield_at_reference(rocketcan_doc):
+    rocketcan_doc["messages"][0]["fields"][0] = {
         "name": "flags", "type": "bitfield", "bitfield": "MISSING", "bytes": "1", "index": "1"
     }
 
     with pytest.raises(RocketCANError, match=r"^root\.messages\[0\]\.fields\[0\]\.bitfield: cannot find bitfield"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_validation_reports_missing_width_before_render():
-    doc = _rocketcan_doc()
-    del doc["messages"][0]["fields"][0]["bytes"]
+def test_validation_reports_missing_width_before_render(rocketcan_doc):
+    del rocketcan_doc["messages"][0]["fields"][0]["bytes"]
 
     with pytest.raises(RocketCANError, match=r"^root\.messages\[0\]\.fields\[0\]\.bytes: field requires"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_validation_reports_duplicate_definition_at_second_entry():
-    doc = _rocketcan_doc()
-    doc["enums"].append(doc["enums"][0].copy())
+def test_validation_reports_duplicate_definition_at_second_entry(rocketcan_doc):
+    rocketcan_doc["enums"].append(rocketcan_doc["enums"][0].copy())
 
     with pytest.raises(RocketCANError, match=r"^root\.enums\[1\]\.name: duplicate name 'STATE'"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_parser_rejects_multiple_metadata_fields():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["metadata"] = [{"name": "extra", "type": "uint"}]
+def test_parser_rejects_multiple_metadata_fields(rocketcan_doc):
+    rocketcan_doc["messages"][0]["metadata"] = [{"name": "extra", "type": "uint"}]
     with pytest.raises(RocketCANError, match=r"root\.messages\[0\]\.metadata: no union member matched"):
-        _convert(models.RocketCAN, doc)
+        _convert(models.RocketCAN, rocketcan_doc)
 
 
-def test_validation_reports_missing_sid_field():
-    doc = _rocketcan_doc(sid={})
+def test_validation_reports_missing_sid_field(rocketcan_doc):
+    rocketcan_doc["sid"] = {}
 
     with pytest.raises(RocketCANError, match=r"^root\.sid\.fields: at least one SID field"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
 def test_sid_fields_default_to_empty_list():
     assert _convert(models.SID, {}) == models.SID()
 
 
-def test_rocketcan_missing_sid_reports_root_path():
-    doc = _rocketcan_doc()
-    del doc["sid"]
+def test_rocketcan_missing_sid_reports_root_path(rocketcan_doc):
+    del rocketcan_doc["sid"]
 
     with pytest.raises(RocketCANError, match=r"^root: missing required key 'sid'"):
-        _convert(models.RocketCAN, doc)
+        _convert(models.RocketCAN, rocketcan_doc)
 
 
-def test_nested_missing_type_reports_full_path():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"] = [{"name": "state"}]
+def test_nested_missing_type_reports_full_path(rocketcan_doc):
+    rocketcan_doc["messages"][0]["fields"] = [{"name": "state"}]
 
     with pytest.raises(
         RocketCANError,
         match=r"^root\.messages\[0\]\.fields\[0\]: no union member matched .*missing required key 'type'",
     ):
-        _convert(models.RocketCAN, doc)
+        _convert(models.RocketCAN, rocketcan_doc)
 
 
-def test_nested_invalid_int_reports_full_path():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["id"] = "zz"
+def test_nested_invalid_int_reports_full_path(rocketcan_doc):
+    rocketcan_doc["messages"][0]["id"] = "zz"
 
     with pytest.raises(RocketCANError, match=r"^root\.messages\[0\]\.id: invalid integer"):
-        _convert(models.RocketCAN, doc)
+        _convert(models.RocketCAN, rocketcan_doc)
 
 
 def test_enum_member_missing_value_is_rejected():
@@ -503,252 +458,75 @@ def test_bit_with_explicit_offset_key_is_rejected():
 # ---------------------------------------------------------------- load_rocketcan
 
 
-ROCKETCAN_YAML = """\
-sid:
-  fields:
-    - name: prio
-      index: 1
-      bits: 2
-      type: enum
-      enum: STATE
-    - name: message_type
-      index: 2
-      bits: 7
-      type: message_type
-    - name: board_type
-      index: 3
-      bits: 6
-      type: enum
-      enum: STATE
-    - name: board_inst
-      index: 4
-      bits: 6
-      type: enum
-      enum: STATE
-    - name: metadata
-      index: 5
-      bits: 8
-      type: metadata
-message-fields:
-  - id: ts
-    name: state
-    type: enum
-    enum: STATE
-    bytes: 1
-messages:
-  - name: LEDS_OFF
-    desc: turn off
-    id: 0x20
-    metadata:
-      name: ts
-      type: uint
-      bytes: 1
-    fields:
-      - name: state
-        index: 1
-        type: enum
-        enum: STATE
-        bytes: 1
-      - ref: ts
-        index: 2
-enums:
-  - name: STATE
-    prefix: S
-    members:
-      - name: OFF
-        value: 0
-        doc-link: http://x
-bitfields:
-  - name: FLAGS
-    prefix: F
-    bits:
-      - name: B0
-        bit: 0
-"""
-
-
 def _write_yaml(tmp_path: Path, text: str, name: str = "rocketcan.yaml") -> Path:
     path = tmp_path / name
     path.write_text(text, encoding="utf-8")
     return path
 
 
-def test_load_rocketcan_accepts_str_path(tmp_path):
-    path = _write_yaml(tmp_path, ROCKETCAN_YAML)
+def test_load_rocketcan_accepts_str_path(tmp_path, rocketcan_yaml):
+    path = _write_yaml(tmp_path, rocketcan_yaml)
 
     assert load_rocketcan(str(path)) == EXPECTED_DOC_ROCKETCAN
 
 
-def test_load_rocketcan_accepts_path_object(tmp_path):
-    path = _write_yaml(tmp_path, ROCKETCAN_YAML)
+def test_load_rocketcan_accepts_path_object(tmp_path, rocketcan_yaml):
+    path = _write_yaml(tmp_path, rocketcan_yaml)
 
     assert load_rocketcan(path) == EXPECTED_DOC_ROCKETCAN
 
 
-def test_load_rocketcan_accepts_null_metadata(tmp_path):
-    text = ROCKETCAN_YAML.replace(
+def test_load_rocketcan_accepts_null_metadata(tmp_path, rocketcan_yaml):
+    text = rocketcan_yaml.replace(
         "    metadata:\n      name: ts\n      type: uint\n      bytes: 1",
         "    metadata: null",
     )
     data = load_rocketcan(_write_yaml(tmp_path, text))
     assert data.messages[0].metadata is None
-    assert "defineMessage([" in message_defs.render(data)
 
 
 @pytest.mark.parametrize("index", ["0", "-1"])
-def test_validation_rejects_nonpositive_field_index(index):
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"][0]["index"] = index
+def test_validation_rejects_nonpositive_field_index(index, rocketcan_doc):
+    rocketcan_doc["messages"][0]["fields"][0]["index"] = index
     with pytest.raises(RocketCANError, match=r"fields\[0\]\.index: index must be positive"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_validation_rejects_duplicate_field_indexes():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"][1]["index"] = "1"
+def test_validation_rejects_duplicate_field_indexes(rocketcan_doc):
+    rocketcan_doc["messages"][0]["fields"][1]["index"] = "1"
     with pytest.raises(RocketCANError, match=r"fields\[1\]\.index: duplicate index"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_renderer_orders_fields_by_index():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"].reverse()
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-    result = message_defs.render(data)
-    assert result.index("new Enum('state', 8, STATE)") < result.index("    MSG_FIELD_TS,")
-
-
-def test_renderer_uses_sid_types_indexes_and_widths():
-    doc = _rocketcan_doc()
-    doc["sid"]["fields"][4]["bits"] = "12"
-    doc["sid"]["fields"].reverse()
-    del doc["messages"][0]["metadata"]["bytes"]
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-    result = message_defs.render(data)
-    assert "PRIO = new Enum('prio', 2, STATE)" in result
-    assert "MESSAGE_TYPE = new Enum('message_type', 7, msg_type)" in result
-    assert "METADATA = new Numeric('metadata', 12)" in result
-    assert "new Numeric('ts', 12, 1, false)" in result
-    assert result.index("PRIO =") < result.index("MESSAGE_TYPE =") < result.index("METADATA =")
-    types = message_types.render(data)
-    assert "export const msg_prio = STATE" not in types
-
-
-def test_renderer_rejects_unsupported_sid_order():
-    doc = _rocketcan_doc()
-    doc["sid"]["fields"][0]["index"] = "2"
-    doc["sid"]["fields"][1]["index"] = "1"
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-    with pytest.raises(RocketCANError, match="SID fields must match parsley-ts order and roles"):
-        message_defs.render(data)
-
-
-def test_renderer_rejects_metadata_width_mismatch():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["metadata"]["bytes"] = "2"
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-    with pytest.raises(RocketCANError, match="metadata width must match SID metadata width"):
-        message_defs.render(data)
-
-
-def test_validation_rejects_missing_sid_enum():
-    doc = _rocketcan_doc()
-    doc["sid"]["fields"][0]["enum"] = "MISSING"
+def test_validation_rejects_missing_sid_enum(rocketcan_doc):
+    rocketcan_doc["sid"]["fields"][0]["enum"] = "MISSING"
     with pytest.raises(RocketCANError, match=r"sid\.fields\[0\]\.enum: cannot find enum"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_load_rocketcan_validates_before_generation(tmp_path):
-    text = ROCKETCAN_YAML.replace("        enum: STATE\n        bytes: 1", "        enum: MISSING\n        bytes: 1")
+def test_load_rocketcan_validates_before_generation(tmp_path, rocketcan_yaml):
+    text = rocketcan_yaml.replace("        enum: STATE\n        bytes: 1", "        enum: MISSING\n        bytes: 1")
     path = _write_yaml(tmp_path, text)
 
     with pytest.raises(RocketCANError, match=r"^root\.messages\[0\]\.fields\[0\]\.enum: cannot find enum"):
         load_rocketcan(path)
 
 
-def test_renderer_uses_validated_metadata_default(tmp_path):
-    text = ROCKETCAN_YAML.replace("      bytes: 1\n    fields:", "    fields:")
-    data = load_rocketcan(_write_yaml(tmp_path, text))
-
-    assert "new Numeric('ts', 8, 1, false)" in message_defs.render(data)
-
-
-def test_renderer_generates_shared_fields():
-    doc = _rocketcan_doc()
-    doc["message_fields"].extend([
-        {"id": "timestamp", "name": "TIMESTAMP", "type": "uint", "bytes": "3"},
-        {"id": "count", "name": "COUNT", "type": "uint", "bytes": "1"},
-    ])
-    doc["messages"][0]["fields"] = [{"ref": "timestamp", "index": "1"}, {"ref": "count", "index": "2"}]
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-
-    result = message_defs.render(data)
-    assert "MSG_FIELD_TIMESTAMP = new Numeric('timestamp', 24, 1 / 1000, false, true, 's')" in result
-    assert "MSG_FIELD_COUNT = new Numeric('count', 8, 1, false)" in result
-    assert "    MSG_FIELD_TIMESTAMP,\n    MSG_FIELD_COUNT," in result
-
-
-@pytest.mark.parametrize("field_type", ["ascii", "raw"])
-def test_renderer_uses_bits_for_ascii_fields(field_type):
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"] = [
-        {"name": "text", "type": field_type, "bytes": "6", "index": "1"}
-    ]
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-
-    assert "new ASCII('text', 48)" in message_defs.render(data)
-
-
-def test_renderer_generates_signed_numeric_for_int_fields():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"] = [
-        {"name": "RSSI", "type": "int", "bytes": "1", "index": "1"}
-    ]
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-
-    assert "new Numeric('rssi', 8, 1, true)" in message_defs.render(data)
-
-
-def test_renderer_generates_bitfield_with_nominal_value_and_offsets():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"] = [
-        {
-            "name": "STATUS_FLAGS",
-            "type": "bitfield",
-            "bitfield": "FLAGS",
-            "bytes": "2",
-            "index": "1",
-        }
-    ]
-    data = _convert(models.RocketCAN, doc)
-    _validate_rocketcan(data)
-
-    assert "new Bitfield('status_flags', 16, 'F_NOMINAL', FLAGS_offset)" in message_defs.render(data)
-
-
-def test_validation_reports_missing_shared_field_reference():
-    doc = _rocketcan_doc()
-    doc["messages"][0]["fields"] = [{"ref": "missing", "index": "1"}]
+def test_validation_reports_missing_shared_field_reference(rocketcan_doc):
+    rocketcan_doc["messages"][0]["fields"] = [{"ref": "missing", "index": "1"}]
     with pytest.raises(RocketCANError, match=r"root\.messages\[0\]\.fields\[0\]\.ref: cannot find message field"):
-        _validate_rocketcan(_convert(models.RocketCAN, doc))
+        _validate_rocketcan(_convert(models.RocketCAN, rocketcan_doc))
 
 
-def test_strictyaml_returns_scalars_as_strings():
-    data = strict_load(ROCKETCAN_YAML).data
+def test_strictyaml_returns_scalars_as_strings(rocketcan_yaml):
+    data = strict_load(rocketcan_yaml).data
 
     assert data["messages"][0]["id"] == "0x20"
     assert data["sid"]["fields"][0]["bits"] == "2"
 
 
-def test_load_rocketcan_rejects_unknown_key_with_path(tmp_path):
-    text = ROCKETCAN_YAML.replace("    id: 0x20\n", "    id: 0x20\n    colour: red\n")
+def test_load_rocketcan_rejects_unknown_key_with_path(tmp_path, rocketcan_yaml):
+    text = rocketcan_yaml.replace("    id: 0x20\n", "    id: 0x20\n    colour: red\n")
     path = _write_yaml(tmp_path, text)
 
     with pytest.raises(RocketCANError, match=r"^root\.messages\[0\]: unknown key\(s\) \['colour'\]"):
@@ -762,8 +540,16 @@ def test_load_rocketcan_malformed_yaml_error_names_file(tmp_path):
         load_rocketcan(path)
 
 
+def test_validation_accepts_shared_field_without_id(rocketcan_doc):
+    del rocketcan_doc["message_fields"][0]["id"]
+    rocketcan_doc["messages"][0]["fields"] = []
+    data = _convert(models.RocketCAN, rocketcan_doc)
+
+    _validate_rocketcan(data)
+    assert data.message_fields[0].id is None
+
+
 @pytest.mark.parametrize(('change', 'error'), [
-    (lambda d: d['message_fields'][0].pop('id'), None),
     (lambda d: d['message_fields'][0].update(bytes='0'), 'byte width must be positive'),
     (lambda d: d['message_fields'][0].pop('enum'), 'enum field requires an enum name'),
     (lambda d: d['message_fields'][0].update(type='bitfield', bitfield=None), 'bitfield field requires a bitfield name'),
@@ -771,45 +557,13 @@ def test_load_rocketcan_malformed_yaml_error_names_file(tmp_path):
     (lambda d: d['sid']['fields'][0].update(enum='MISSING'), 'cannot find enum'),
     (lambda d: d['sid']['fields'][0].pop('enum'), 'enum field requires an enum name'),
 ])
-def test_validation_edge_cases(change, error):
-    doc = _rocketcan_doc()
-    # The first case needs no reference to the now anonymous shared field.
-    if error is None:
-        doc['messages'][0]['fields'] = []
-    change(doc)
-    data = _convert(models.RocketCAN, doc)
-    if error:
-        with pytest.raises(RocketCANError, match=error):
-            _validate_rocketcan(data)
-    else:
+def test_validation_edge_cases(change, error, rocketcan_doc):
+    change(rocketcan_doc)
+    data = _convert(models.RocketCAN, rocketcan_doc)
+    with pytest.raises(RocketCANError, match=error):
         _validate_rocketcan(data)
-        assert 'MSG_FIELD_' not in message_defs.render(data)
 
 
 def test_sid_get_field_missing():
     with pytest.raises(KeyError):
         models.SID().get_field('missing')
-
-
-def test_generator_rejects_invalid_field_input():
-    data = _convert(models.RocketCAN, _rocketcan_doc())
-    with pytest.raises(TypeError, match='Expected Field or RefField'):
-        message_defs._field(object(), data)
-    with pytest.raises(AssertionError):
-        message_defs._field(models.Field(name='bad', type='bad', bytes=1), data)
-
-
-def test_generator_rejects_nonpositive_sid_width():
-    doc = _rocketcan_doc()
-    doc['sid']['fields'][0]['bits'] = '0'
-    with pytest.raises(RocketCANError, match='SID field widths must be positive'):
-        message_defs.render(_convert(models.RocketCAN, doc))
-
-
-def test_generator_rejects_non_byte_aligned_ascii_metadata():
-    doc = _rocketcan_doc()
-    doc['sid']['fields'][-1]['bits'] = '7'
-    doc['messages'][0]['metadata'] = {'name': 'text', 'type': 'ascii'}
-    with pytest.raises(RocketCANError, match='ASCII metadata requires a whole-byte width'):
-        message_defs.render(_convert(models.RocketCAN, doc))
-

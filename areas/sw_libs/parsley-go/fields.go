@@ -10,7 +10,7 @@ func readUint(b []byte) (uint64, error) {
 	}
 
 	var read uint64 = 0
-	// assuming big endian. That is, the first byte is the largest
+	// big endian. That is, the first byte is the largest
 	for i := 0; i < len(b); i++ {
 		read <<= 8
 		read |= uint64(b[i])
@@ -32,6 +32,10 @@ func putUint(b []byte, v uint64) error {
 }
 
 func readInt(b []byte) (int64, error) {
+	// early return so shift does not panic
+	if len(b) > 8 || len(b) < 1 {
+		return 0, fmt.Errorf("bytes too long: only support 1-8, got %d", len(b))
+	}
 	unsigned, err := readUint(b)
 	gap := (8 - len(b)) * 8
 	// arithematic right shift helps us sign extend the result
@@ -50,6 +54,11 @@ func putInt(b []byte, v int64) error {
 }
 
 func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
+	// early return safe guard: make sure b is longer than what it claims to be
+	if cap(b) < f.base().Bytes {
+		return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, cap(b))}
+	}
+
 	switch t := f.(type) {
 	case *UintSpec:
 		val, err := readUint(b[:t.Bytes])
@@ -62,7 +71,7 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 		enum := t.Enum.FromNumber(val)
 
 		if !enum.Known() {
-			return enum, &Issue{t.base().Name, fmt.Sprintf("unknown %s %X", t.Enum.Name, val)}, err
+			return enum, &Issue{t.base().Name, fmt.Sprintf("unknown %s 0x%02X", t.Enum.Name, val)}, err
 		}
 		return enum, nil, err
 	default:

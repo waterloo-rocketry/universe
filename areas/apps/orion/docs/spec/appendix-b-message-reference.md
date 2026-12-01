@@ -115,12 +115,11 @@ What a process is. Matches the CLI subcommand `orion <role>`.
 | `ROLE_SERVER` | 1 | The Orion Server (`orion server`). |
 | `ROLE_DAQ` | 2 | The DAQ source (`orion daq`). |
 | `ROLE_CAN` | 3 | A CAN source (`orion can`). |
-| `ROLE_RLCS` | 4 | The read-only RLCS source (`orion rlcs`). |
-| `ROLE_FAKE` | 5 | The fake source (`orion fake`). |
-| `ROLE_LOGGER` | 6 | A Logger (`orion logger`). |
-| `ROLE_REPLAY` | 7 | The replay tool (`orion replay`). |
-| `ROLE_APP` | 8 | Launch App backend, DAQms, other clients. |
-| `ROLE_OMNIBUS_ADAPTER` | 9 | CLI role `orion omnibus` |
+| `ROLE_FAKE` | 4 | The fake source (`orion fake`). |
+| `ROLE_LOGGER` | 5 | A Logger (`orion logger`). |
+| `ROLE_REPLAY` | 6 | The replay tool (`orion replay`). |
+| `ROLE_APP` | 7 | Launch App backend, DAQms, other clients. |
+| `ROLE_OMNIBUS_ADAPTER` | 8 | CLI role `orion omnibus` |
 
 ### SourceType
 
@@ -131,11 +130,10 @@ Where a source's data really comes from. Set by code from the port scheme, never
 | `SOURCE_TYPE_UNSPECIFIED` | 0 | Not set; refused in ops. |
 | `SOURCE_TYPE_CAN` | 1 | Real CAN hardware. |
 | `SOURCE_TYPE_DAQ` | 2 | A real LabJack. |
-| `SOURCE_TYPE_RLCS` | 3 | The real RLCS clientside. |
-| `SOURCE_TYPE_FAKE` | 4 | Random numbers for development; data is SIMULATED; refused in ops. |
-| `SOURCE_TYPE_MOCK` | 5 | Mock:<scenario> ports; data is SIMULATED; refused in ops. |
-| `SOURCE_TYPE_REPLAY` | 6 | The replay role (orion replay, its file: input); data is SIMULATED; refused in ops. |
-| `SOURCE_TYPE_OMNIBUS_ADAPTER` | 7 | Data mirrored from Omnibus by `orion omnibus` (migration). |
+| `SOURCE_TYPE_FAKE` | 3 | Random numbers for development; data is SIMULATED; refused in ops. |
+| `SOURCE_TYPE_MOCK` | 4 | Mock:<scenario> ports; data is SIMULATED; refused in ops. |
+| `SOURCE_TYPE_REPLAY` | 5 | The replay role (orion replay, its file: input); data is SIMULATED; refused in ops. |
+| `SOURCE_TYPE_OMNIBUS_ADAPTER` | 6 | Data mirrored from Omnibus by `orion omnibus` (migration). |
 
 ### Connection
 
@@ -148,9 +146,8 @@ What kind of link a source talks over. Shown on the connection bar and used by s
 | `CONNECTION_LIVE_TELEMETRY` | 2 | LTT ground station (radio + USB debug board); two-way. |
 | `CONNECTION_USB_DEBUG` | 3 | A USB debug board on a desk or laptop; two-way, same rules as every route. |
 | `CONNECTION_LABJACK` | 4 | A LabJack T7. |
-| `CONNECTION_RLCS_CLIENTSIDE` | 5 | The RLCS clientside box (read-only). |
-| `CONNECTION_NONE` | 6 | Fake, replay. |
-| `CONNECTION_OMNIBUS` | 7 | The Omnibus adapter (migration) |
+| `CONNECTION_NONE` | 5 | Fake, replay. |
+| `CONNECTION_OMNIBUS` | 6 | The Omnibus adapter (migration) |
 
 ### ValueType
 
@@ -185,7 +182,6 @@ Unit of a loss count. Each source declares one in Register. UNSPECIFIED is allow
 | `LOST_UNIT_SCANS` | 2 | DAQ scans (one sample on every channel) |
 | `LOST_UNIT_SAMPLES` | 3 | Individual samples. |
 | `LOST_UNIT_BATCHES` | 4 | Whole batches. |
-| `LOST_UNIT_PACKETS` | 5 | RLCS packets. |
 
 ### ClockSyncState
 
@@ -382,7 +378,7 @@ All samples of one channel in one batch. Never split.
 | 10 | `lost_unit` | [`LostUnit`](#lostunit) | Must equal the unit the source declared in Register. |
 | 11 | `series` | repeated [`ChannelSeries`](#channelseries) | May be empty if only `lost` is reported. |
 | 12 | `backfill` | `bool` | Re-sent after the server missed it (§5.16); live subscribers slot it in by sample time. |
-| 13 | `units` | `uint32` | How many loss units this batch covers (DAQ: scans; CAN: frames; RLCS: packets) |
+| 13 | `units` | `uint32` | How many loss units this batch covers (DAQ: scans; CAN: frames) |
 | 14 | `stream_restarted` | `bool` | First batch after the source re-anchored its sample times (DAQ: a stream restart, a reopen, or a short read): data before it is missing, amount unknown. |
 | 15 | `replayed_gaps` | repeated [`Gap`](#gap) | REPLAY components only: gaps recorded in the file just before this batch's samples, re-sent with their recorded reason and count. |
 
@@ -539,7 +535,7 @@ Sent by every source about once a second. One core for every source kind.
 | 6 | `last_activity_unix` | `double` | Last data from the hardware; display only. |
 | 7 | `lag_ms` | `uint32` | From reading to hand-off to the sender (the network isn't counted); drives DEGRADED. |
 | 8 | `rate` | `double` | Measured throughput. |
-| 9 | `rate_unit` | `string` | "frames/s", "scans/s", "packets/s". |
+| 9 | `rate_unit` | `string` | "frames/s", "scans/s". |
 | 10 | `counters` | map&lt;`string`, `double`&gt; | Shared names (output_errors, hardware_reconnects, server_reconnects, ...) + source-specific. |
 | 11 | `clock` | [`ClockInfo`](#clockinfo) | Refreshed about every minute. |
 | 12 | `reason` | [`StatusReason`](#statusreason) | Why the link isn't UP, or why the source is degraded; UNSPECIFIED while all is well. |
@@ -1005,7 +1001,7 @@ Request of `ComponentService.Register`.
 | 2 | `instance_id` | `string` | Random per process start: tells a restart from a reconnect. |
 | 3 | `mode` | [`Mode`](#mode) | Must match the server. |
 | 4 | `acked_delivery` | `bool` | Acks, backfill and resume: true for the native DAQ and CAN sources only (never the Omnibus adapter) |
-| 5 | `lost_unit` | [`LostUnit`](#lostunit) | The one unit this source counts loss in (DAQ: SCANS; CAN: FRAMES; RLCS: PACKETS); required. |
+| 5 | `lost_unit` | [`LostUnit`](#lostunit) | The one unit this source counts loss in (DAQ: SCANS; CAN: FRAMES; fake: SAMPLES); required. |
 
 ### RegisterResponse
 

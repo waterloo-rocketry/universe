@@ -7,7 +7,7 @@ Status: **Draft**
 
 ## 1.1 Purpose
 
-Orion is Waterloo Rocketry's ground software. It replaces Omnibus. It carries **telemetry** from the rocket, the pad hardware and RLCS to operators' screens and recordings, and carries operators' **commands** back to the hardware. Every part talks to the others through one explicit, versioned contract.
+Orion is Waterloo Rocketry's ground software. It replaces Omnibus. It carries **telemetry** from the rocket and the pad hardware to operators' screens and recordings, and carries operators' **commands** back to the hardware. Every part talks to the others through one explicit, versioned contract.
 
 This specification is the reference developers build against. It is "final" in the sense that v1 is coherent and complete enough to implement from. It will still be updated.
 
@@ -25,8 +25,8 @@ This specification is the reference developers build against. It is "final" in t
 
 - **App screens,** such as the Launch App's modules and layouts. The Launch App requirements cover them; this specification covers only what those apps get from Orion.
 - **Hardware design:** firmware, RLCS hardware, the RocketCAN message definitions (owned by `rocketcan.yaml`) and LabJack wiring.
-- **RLCS v4** ([ADR-006]).
-- **Auto-sequencing,** including ground commands for QD301 and ignition. It's completely outside software's scope and ownership; Orion only shows RLCS state and refuses commands for the RLCS-owned actuators in operations [ADR-006].
+- **RLCS:** Orion doesn't connect to RLCS. There's no RLCS source, so RLCS state isn't shown or recorded by Orion, and ORN-RLCS-01 is Deferred (§12.3). RLCS v4 is out of scope too. Orion's only RLCS-related rules protect it: the RLCS-owned actuators are refused in operations, and Orion's traffic on the shared pad link is kept low priority [ADR-006, ADR-041].
+- **Auto-sequencing,** including ground commands for QD301 and ignition. It's completely outside software's scope and ownership; Orion refuses commands for the RLCS-owned actuators in operations [ADR-006].
 
 ## 1.3 Conformance
 

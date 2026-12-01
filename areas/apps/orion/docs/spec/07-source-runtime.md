@@ -43,7 +43,7 @@ In `areas/apps/orion` [ADR-026]:
 | `internal/queue` | Bounded queue with drop accounting |
 | `internal/console` | The console `Output` |
 | `internal/mockfault` | Fault schedule and vocabulary |
-| `internal/canbridge`, `internal/daqsource`, `internal/rlcs`, `internal/fakesource`, `internal/replay` | Drivers |
+| `internal/canbridge`, `internal/daqsource`, `internal/fakesource`, `internal/replay` | Drivers |
 | `internal/omnibus` | The Omnibus adapter (`orion omnibus`): Omnibus subscriber, mapping and command forwarding |
 | `internal/server`, `internal/logger` | Server and Logger |
 | `areas/apis/orion` | `.proto` files (added together with the code that implements them) and the buf config. Generated Go code is produced by `go tool buf generate` in setup and CI, and never committed |
@@ -126,7 +126,7 @@ func (d *Driver) Component() *orionv1.ComponentInfo {
         Build()
 }
 
-func (d *Driver) Acked() bool                    { return false }                              // not acked (§8.4)
+func (d *Driver) Acked() bool                    { return false }                              // not acked (§8.3)
 func (d *Driver) LostUnit() orionv1.LostUnit     { return orionv1.LostUnit_LOST_UNIT_SAMPLES } // one sample per tick
 func (d *Driver) Open(ctx context.Context) error { return nil }
 
@@ -150,7 +150,7 @@ func (d *Driver) Close() error                  { return nil }
 
 **Rules:**
 
-1. **Stated read timeouts, no watchdog.** Every hardware read a driver makes MUST have a timeout that its source's section states: the DAQ source sets LJM's stream receive timeout to max(1000 ms, 10 batch periods) ([§8.2](08-sources.md#82-daq-source-orion-daq), [§5.18](05-wire-contract.md#518-fixed-values)); serial sources (CAN, RLCS) use the port's read timeout ([§8.1](08-sources.md#81-can-source-orion-can), [§8.3](08-sources.md#83-rlcs-source-orion-rlcs)). So `Run` can't block forever on a hung device. A timeout is an ordinary read error: `Run` returns it, and the runtime closes and reopens the hardware with reason `READ_TIMEOUT` (§7.9). There's no runtime watchdog: the server's `STALE` state covers anything else ([§5.7.2](05-wire-contract.md#572-component-state)). This is the same protection Omnibus has, from LJM's and the serial port's own timeouts [ADR-026].
+1. **Stated read timeouts, no watchdog.** Every hardware read a driver makes MUST have a timeout that its source's section states: the DAQ source sets LJM's stream receive timeout to max(1000 ms, 10 batch periods) ([§8.2](08-sources.md#82-daq-source-orion-daq), [§5.18](05-wire-contract.md#518-fixed-values)); the CAN source uses the serial port's read timeout ([§8.1](08-sources.md#81-can-source-orion-can)). So `Run` can't block forever on a hung device. A timeout is an ordinary read error: `Run` returns it, and the runtime closes and reopens the hardware with reason `READ_TIMEOUT` (§7.9). There's no runtime watchdog: the server's `STALE` state covers anything else ([§5.7.2](05-wire-contract.md#572-component-state)). This is the same protection Omnibus has, from LJM's and the serial port's own timeouts [ADR-026].
 2. **One loss unit.** A driver MUST report all its own loss through `Lost`, in the unit `LostUnit` returns; it never changes while the process runs (§7.6 rule 3) [ADR-013].
 
 <!-- refs:start -->
@@ -158,7 +158,7 @@ func (d *Driver) Close() error                  { return nil }
 
 - **Decisions:** [ADR-016](10-decisions.md#adr-016-catalog-names), [ADR-020](10-decisions.md#adr-020-commands), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-027](10-decisions.md#adr-027-mocks)
 - **Requirements:** [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§7.8](#78-command-executor), [§7.11](#711-catalog-builder), [§8.4](08-sources.md#84-fake-source-orion-fake)
+- **Related sections:** [§7.8](#78-command-executor), [§7.11](#711-catalog-builder), [§8.3](08-sources.md#83-fake-source-orion-fake)
 - **Tracker issues:** [#60](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/60) API & Component Prototype (fake source); [#167](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/167) DAQ read loop; [#136](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/136) CAN read loop
 - **Code (universe):** [`areas/apps/orion/internal/component/doc.go`](/areas/apps/orion/internal/component/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/fakesource/doc.go`](/areas/apps/orion/internal/fakesource/doc.go) (doc.go placeholder)
 <!-- refs:end -->
@@ -175,7 +175,6 @@ var roles = map[string]component.RoleFunc{
     "server": server.Main,
     "daq":    component.SourceMain(daqsource.Decode),
     "can":    component.SourceMain(canbridge.Decode),
-    "rlcs":   component.SourceMain(rlcs.Decode),
     "fake":   component.SourceMain(fakesource.Decode),
     "logger": logger.Main,
     "replay": component.SourceMain(replay.Decode),
@@ -187,9 +186,9 @@ func main() { os.Exit(component.Dispatch(os.Args, roles)) } // exit codes: 0 cle
 
 `component.SourceMain` does the same steps for every source:
 
-1. Decode the file strictly into the role's typed config. First, for a source role (`can`, `daq`, `rlcs`, `fake`), check `[source] type` against the role: if it's missing (a file with no `[source]` table included) or names another role, print that one error and exit `78` (§6.2). Otherwise run every check; on any error, print the issues and exit `78`. With `--verify-config`, stop here.
+1. Decode the file strictly into the role's typed config. First, for a source role (`can`, `daq`, `fake`), check `[source] type` against the role: if it's missing (a file with no `[source]` table included) or names another role, print that one error and exit `78` (§6.2). Otherwise run every check; on any error, print the issues and exit `78`. With `--verify-config`, stop here.
 2. Build the driver, the clock, the catalog, and the `Output`: the server sender, or the console with `--console`.
-3. Start the health reporter, and the command executor if the driver is a `Commander`. Signal readiness now (systemd notify, §6.16): the config is checked and the runtime has started. Readiness never waits for the server.
+3. Start the health reporter, and the command executor if the driver is a `Commander`. Signal readiness now (systemd notify, §6.15): the config is checked and the runtime has started. Readiness never waits for the server.
 4. Loop: open the hardware (backoff on failure), run the driver, and on error close and reopen. It never exits on a hardware error.
 5. On a stop signal: shut down as in §7.14, then exit `0`.
 
@@ -233,7 +232,7 @@ type Output interface {
 
 **Rules:**
 
-1. **Batch builder:** it MUST put each channel's samples from one flush into one series, and flush on the source's period or size: CAN, 10 ms or 64 frames; DAQ, one LabJack read; RLCS, one packet; the fake source, one tick; the Omnibus adapter, one Omnibus message. The last three are one batch per packet or tick, as Omnibus publishes one message per packet [ADR-026].
+1. **Batch builder:** it MUST put each channel's samples from one flush into one series, and flush on the source's period or size: CAN, 10 ms or 64 frames; DAQ, one LabJack read; the fake source, one tick; the Omnibus adapter, one Omnibus message. The last two are one batch per tick or message, as Omnibus publishes one message per packet [ADR-026].
 1a. **Shared times:** each `SharedTimes` call MUST start a new batch. The `Series` that follow it with `Times = nil` use its times, so a DAQ batch is exactly one LabJack read.
 1b. **Series check:** before publishing, the runtime MUST check each series against [§5.5.2](05-wire-contract.md#552-channelseries): exactly one column is set, its times come from exactly one place, and `VoltageReadings`, `SourceSeqs` and `BoardMs`, when present, have one entry per value. A series that fails MUST be dropped and counted (in `invalid_series`, §5.12.1), with the first of each kind logged (§7.12); the rest of the batch is published. So one bad series never makes the server drop the whole batch [ADR-026].
 2. **`Output`:** its methods MUST return quickly, MUST be safe to call from several goroutines, and a failure MUST count in `output_errors` without stopping the read loop [ADR-026].
@@ -252,7 +251,7 @@ type Output interface {
 
 ## 7.6 Delivery
 
-**How it works:** The sender handles the network: `Hello`, `Register`, and **reconnecting** with backoff whenever the server connection drops (every source). With `Acked` (DAQ and CAN), it keeps everything it sends to the server for 30 s until it's acknowledged and, after a reconnect, **resumes**: it re-sends everything after the server's resume point. For CAN that's batches, raw frames (on their own acked stream) and command write results. Only data from an outage longer than the window, or from a window that overflows, is given up; it's counted, held, and reported in `lost` on the first batch built after the resume. Without `Acked` (RLCS, fake, the Omnibus adapter), nothing is kept: what the driver reads while disconnected is counted and reported in `lost` on the first batch after re-registering. Nothing the server sends to the source (commands) is ever backfilled. `Publish` only queues, so a slow server never stalls the hardware read loop.
+**How it works:** The sender handles the network: `Hello`, `Register`, and **reconnecting** with backoff whenever the server connection drops (every source). With `Acked` (DAQ and CAN), it keeps everything it sends to the server for 30 s until it's acknowledged and, after a reconnect, **resumes**: it re-sends everything after the server's resume point. For CAN that's batches, raw frames (on their own acked stream) and command write results. Only data from an outage longer than the window, or from a window that overflows, is given up; it's counted, held, and reported in `lost` on the first batch built after the resume. Without `Acked` (the fake source and the Omnibus adapter), nothing is kept: what the driver reads while disconnected is counted and reported in `lost` on the first batch after re-registering. Nothing the server sends to the source (commands) is ever backfilled. `Publish` only queues, so a slow server never stalls the hardware read loop.
 
 ```go
 // How the runtime uses internal/delivery (illustrative).
@@ -274,7 +273,7 @@ n := snd.TakeLost()                                // units lost since the last 
 
 1. **Every stream is bound.** The sender MUST set `SourceBinding` (`component_id`, `instance_id`, `session_id`) on the first message of every source stream it opens: telemetry, raw frames, health and the command channel. Connection pooling means "the same connection" proves nothing, so the server ties each stream to its registration only through these fields. A stream refused with `UNBOUND_STREAM` (for example, its session is from before a server restart) makes the sender run `Hello` and `Register` again, as after a reconnect ([§5.6](05-wire-contract.md#56-components-api)) [ADR-018].
 2. **The window's clock.** An item's backfill window (`backfill_window_s`, default 30 s) MUST be measured on the source's monotonic clock, from when the item was published (handed to the sender). It never depends on sample times, which can be re-anchored (§7.10). An item still unacknowledged when its window ends, or pushed out when the window overflows, is given up, oldest first, and counted in `dropped_<unit>` (§5.12.1) [ADR-018, ADR-048].
-3. **One loss unit, carried forward.** Each source declares one loss unit in `Register` (`lost_unit`): frames for CAN, scans for DAQ, packets for RLCS, samples for the fake source ([chapter 8](08-sources.md)). Each batch records how many units it covers (`units`), so a given-up batch is reported as exactly that many units. Loss is reported in `lost` on the next batch built, in the declared unit. Loss that hasn't been reported yet carries forward to the next batch; it's never dropped. A batch may carry only `lost`, with no series. The raw-frame stream reports its own give-ups in frames, in `PublishRawCanRequest.lost` ([§5.6](05-wire-contract.md#56-components-api)) [ADR-013].
+3. **One loss unit, carried forward.** Each source declares one loss unit in `Register` (`lost_unit`): frames for CAN, scans for DAQ, samples for the fake source ([chapter 8](08-sources.md)). Each batch records how many units it covers (`units`), so a given-up batch is reported as exactly that many units. Loss is reported in `lost` on the next batch built, in the declared unit. Loss that hasn't been reported yet carries forward to the next batch; it's never dropped. A batch may carry only `lost`, with no series. The raw-frame stream reports its own give-ups in frames, in `PublishRawCanRequest.lost` ([§5.6](05-wire-contract.md#56-components-api)) [ADR-013].
 4. **Outage loss is reported after the resume.** An acked source MUST hold the loss it gives up while disconnected and report it on the first batch it builds after the resume, not on a re-sent batch (those were built before the outage). So the server's rule, "loss on the first new batch after a re-registration is an outage", sees it on the right batch and marks an `OUTAGE` gap ([§5.6](05-wire-contract.md#56-components-api), [§5.5.4](05-wire-contract.md#554-gap)). A source that isn't acked counts what it read while disconnected and reports it on its first batch after re-registering [ADR-013, ADR-018].
 5. **Dead connections and holes.** Every connection uses HTTP/2 keepalive pings (interval and timeout in [§5.18](05-wire-contract.md#518-fixed-values)); a peer that misses the timeout is disconnected, and the sender reconnects with the server-reconnect backoff (§7.9). If the server closes a stream because it saw a hole in the sequence, an acked sender resumes from the server's resume point, the same path as after any reconnect ([§5.6](05-wire-contract.md#56-components-api)) [ADR-018].
 6. **Refusals are told apart by their typed reason.** When the server refuses `Hello`, `Register` or a stream, the sender MUST act on the `SessionReason` in the `SessionRefusal` error detail, never on the message text:
@@ -286,7 +285,7 @@ n := snd.TakeLost()                                // units lost since the last 
     | `OPERATIONS_MISMATCH`, `UNBOUND_STREAM`, `SEQUENCE_HOLE` | Log the error and retry with the server-reconnect backoff: each can clear by itself (a fixed operations file on the server, a new session, a resume from the hole) |
     | `UNSPECIFIED`, or a transport error (no `SessionRefusal`) | Retry with the server-reconnect backoff |
 
-    **Operation definitions:** a source that owns commandable devices MUST check the operation definitions in `RegisterResponse` against its own RocketCAN definitions (each message, field and value exists; `confirms_via` is a channel it produces) before it opens its command channel. If one doesn't match, it treats the registration as refused with `OPERATIONS_MISMATCH`: it logs an error naming the operation, and retries with backoff. It never runs an operation it can't check ([§6.13](06-configuration.md#613-the-operations-file-operationstoml)) [ADR-035].
+    **Operation definitions:** a source that owns commandable devices MUST check the operation definitions in `RegisterResponse` against its own RocketCAN definitions (each message, field and value exists; `confirms_via` is a channel it produces) before it opens its command channel. If one doesn't match, it treats the registration as refused with `OPERATIONS_MISMATCH`: it logs an error naming the operation, and retries with backoff. It never runs an operation it can't check ([§6.12](06-configuration.md#612-the-operations-file-operationstoml)) [ADR-035].
 7. **DSCP.** Every connection the sender opens MUST mark its traffic `CS1`, a fixed value ([§5.18](05-wire-contract.md#518-fixed-values)); there's no key to set it [ADR-041].
 
 <!-- refs:start -->
@@ -410,7 +409,7 @@ Every command goes through this executor; there's no exception path [ADR-006].
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-020](10-decisions.md#adr-020-commands), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
+- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-020](10-decisions.md#adr-020-commands), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
 - **Requirements:** [ORN-SAFE-01](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-02](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-AV-02](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers), [ORN-SW-09](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
 - **Related sections:** [§5.6](05-wire-contract.md#56-components-api), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§5.12.2](05-wire-contract.md#5122-queues), [§8.1.3](08-sources.md#813-writing)
 - **Tracker issues:** [#151](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/151) Writer; [#150](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/150) Send safety and rate limit
@@ -457,7 +456,7 @@ Both are fixed values ([§5.18](05-wire-contract.md#518-fixed-values)).
 
 - **Decisions:** [ADR-015](10-decisions.md#adr-015-one-health-core-and-state-rules), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime)
 - **Requirements:** [ORN-SW-03](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§2.7](02-terms.md#27-runtime-and-tooling), [§4.6](04-walkthrough.md#46-something-goes-wrong-a-can-cable-is-pulled), [§5.6](05-wire-contract.md#56-components-api), [§9.1](09-clients.md#91-every-client), [OQ-23](12-open-questions.md)
+- **Related sections:** [§2.7](02-terms.md#27-runtime-and-tooling), [§4.5](04-walkthrough.md#45-something-goes-wrong-a-can-cable-is-pulled), [§5.6](05-wire-contract.md#56-components-api), [§9.1](09-clients.md#91-every-client), [OQ-23](12-open-questions.md)
 - **Tracker issues:** [#133](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/133) Link interface and serial reconnect; [#170](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/170) DAQ restart and reconnect; [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender
 - **Code (universe):** [`areas/apps/orion/internal/backoff/doc.go`](/areas/apps/orion/internal/backoff/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/canbridge/types.go`](/areas/apps/orion/internal/canbridge/types.go)
 <!-- refs:end -->
@@ -519,7 +518,7 @@ info := component.Info("daq-main", orionv1.SourceType_SOURCE_TYPE_DAQ, orionv1.C
 **Rules:**
 
 1. **Classes come from chapter 8.** The builder MUST apply the class each channel's source section assigns, and MUST NOT guess a class from a channel's rate or name [ADR-017].
-2. **Units are binding.** The builder MUST accept only units from the unit list ([§5.11](05-wire-contract.md#511-units)); the server refuses an unlisted unit from a native source (`UNLISTED_UNIT`). Only the Omnibus adapter passes an unlisted unit through, marked `unit_unlisted` ([§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus)) [ADR-011].
+2. **Units are binding.** The builder MUST accept only units from the unit list ([§5.11](05-wire-contract.md#511-units)); the server refuses an unlisted unit from a native source (`UNLISTED_UNIT`). Only the Omnibus adapter passes an unlisted unit through, marked `unit_unlisted` ([§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus)) [ADR-011].
 3. **A discovered channel it can't accept.** When a CAN source discovers a channel at run time (`AddChannels`) that the builder can't accept (a bad ID, an unlisted unit, a clash with an existing channel), the builder MUST drop that channel, count it in `decode_errors`, and log the first of each kind (§7.12). Its values are dropped with it, and the rest of the source carries on. This is Omnibus's "print and skip", counted [ADR-016, ADR-026].
 
 <!-- refs:start -->
@@ -536,7 +535,7 @@ info := component.Info("daq-main", orionv1.SourceType_SOURCE_TYPE_DAQ, orionv1.C
 
 **How it works:** One bad frame (or value, or batch) is counted, logged once per kind, and skipped. The loop keeps going.
 
-**Inside a process and between processes:** containment works at two levels. Inside a source, the smallest unit (a frame, a value, a batch) is contained as below. Between processes, each source is its own process (§6.16 rule 1), so a panic takes down only that process: it exits with a code other than `78`, its supervisor restarts it (§6.1, §6.16, §9.5), and the server and every other source carry on. A hung hardware read can't stall a source, because every read has a stated timeout (§7.3 rule 1) [ADR-003].
+**Inside a process and between processes:** containment works at two levels. Inside a source, the smallest unit (a frame, a value, a batch) is contained as below. Between processes, each source is its own process (§6.15 rule 1), so a panic takes down only that process: it exits with a code other than `78`, its supervisor restarts it (§6.1, §6.15, §9.5), and the server and every other source carry on. A hung hardware read can't stall a source, because every read has a stated timeout (§7.3 rule 1) [ADR-003].
 
 ```go
 // One rule everywhere: contain at the smallest unit, count it, log the first of each kind, carry on.
@@ -584,24 +583,24 @@ func Decode(path string) (*Config, []config.Issue) {
 **References**
 
 - **Decisions:** [ADR-025](10-decisions.md#adr-025-configuration)
-- **Related sections:** [§6.15](06-configuration.md#615-typed-config-per-role)
+- **Related sections:** [§6.14](06-configuration.md#614-typed-config-per-role)
 - **Tracker issues:** [#174](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/174) Config loader
 - **Code (universe):** [`areas/apps/orion/internal/config/config.go`](/areas/apps/orion/internal/config/config.go), [`areas/apps/orion/internal/config/config_test.go`](/areas/apps/orion/internal/config/config_test.go), [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/internal/canbridge/config_test.go`](/areas/apps/orion/internal/canbridge/config_test.go)
 <!-- refs:end -->
 
 ## 7.14 Lifecycle
 
-Every role follows this lifecycle, not only sources (the server, Loggers, replay and the Omnibus adapter too), so systemd and the Launch App backend supervise every process the same way (§6.16, §9.5) [ADR-028].
+Every role follows this lifecycle, not only sources (the server, Loggers, replay and the Omnibus adapter too), so systemd and the Launch App backend supervise every process the same way (§6.15, §9.5) [ADR-028].
 
 | Event | Behaviour |
 | --- | --- |
-| Start | `--verify-config` checks run first. Readiness is sent (systemd notify) once the config is checked and the runtime has started, without waiting for the server (the server: once it's listening). The server MUST restore the command journal, the event journal and the latest values before it accepts any connection or sends readiness (§6.16 rule 2) [ADR-020, ADR-037, ADR-039]. |
+| Start | `--verify-config` checks run first. Readiness is sent (systemd notify) once the config is checked and the runtime has started, without waiting for the server (the server: once it's listening). The server MUST restore the command journal, the event journal and the latest values before it accepts any connection or sends readiness (§6.15 rule 2) [ADR-020, ADR-037, ADR-039]. |
 | Stop signal (SIGTERM; SIGINT and the Windows stop signal are treated the same) | Stop reading → end every queued, unwritten command `FAILED` (`SHUTTING_DOWN`), letting a write in progress finish (§7.8 rule 7) → flush the sender → close the hardware → exit `0`. The whole sequence is bounded by the 5 s shutdown bound ([§5.18](05-wire-contract.md#518-fixed-values)). Whatever isn't flushed by then is left unsent, and the process logs how many items that was (per kind: batches, raw-frame messages, command results, log records) before it exits; it still exits `0` |
 | Config error, or a refusal only a config change can fix (§7.6 rule 6) | Exit `78` (not restarted) |
 | Unrecoverable runtime error | Exit `1` (restarted, like every exit except `78`) |
 | Hardware error | Never exit; reconnect with backoff |
 
-**Shutdown order:** on the EGSE PC, every source and Logger unit is ordered after the server's, so stopping `orion.target` stops them first and the server last, and their final results and flushes still reach it (§6.16 rule 2) [ADR-024, ADR-028].
+**Shutdown order:** on the EGSE PC, every source and Logger unit is ordered after the server's, so stopping `orion.target` stops them first and the server last, and their final results and flushes still reach it (§6.15 rule 2) [ADR-024, ADR-028].
 
 <!-- refs:start -->
 **References**
@@ -674,7 +673,7 @@ A mock commandable actuator reports its new state `confirm_settle_ms` + 50 ms af
 
 - **Decisions:** [ADR-020](10-decisions.md#adr-020-commands), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-027](10-decisions.md#adr-027-mocks)
 - **Requirements:** [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§6.12](06-configuration.md#612-mock-scenarios-any-mock-source), [§7.17](#717-test-patterns)
+- **Related sections:** [§6.11](06-configuration.md#611-mock-scenarios-any-mock-source), [§7.17](#717-test-patterns)
 - **Tracker issues:** [#142](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/142) CAN mock hardware; [#145](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/145) CAN mock fault flags; [#147](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/147) mock: label; [#155](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/155) DAQ mock LabJack; [#169](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/169) DAQ mock fault flags
 - **Code (universe):** [`areas/apps/orion/internal/mockfault/doc.go`](/areas/apps/orion/internal/mockfault/doc.go) (doc.go placeholder), [`areas/dev_tools/mock-hardware/mock_hardware/__init__.py`](/areas/dev_tools/mock-hardware/mock_hardware/__init__.py)
 <!-- refs:end -->
@@ -724,7 +723,7 @@ func TestConsoleGolden(t *testing.T) { golden.Assert(t, runConsole("mock:cold-fl
 
 - **Decisions:** [ADR-015](10-decisions.md#adr-015-one-health-core-and-state-rules), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-027](10-decisions.md#adr-027-mocks), [ADR-033](10-decisions.md#adr-033-code-conventions)
 - **Requirements:** [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-SW-09](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-SW-10](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§5.6](05-wire-contract.md#56-components-api), [§5.7.2](05-wire-contract.md#572-component-state), [§6.12](06-configuration.md#612-mock-scenarios-any-mock-source), [§7.10](#710-clock)
+- **Related sections:** [§5.6](05-wire-contract.md#56-components-api), [§5.7.2](05-wire-contract.md#572-component-state), [§6.11](06-configuration.md#611-mock-scenarios-any-mock-source), [§7.10](#710-clock)
 - **Tracker issues:** [#73](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/73) Integration Testing; [#155](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/155) DAQ mock LabJack
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/config_test.go`](/areas/apps/orion/internal/canbridge/config_test.go), [`areas/apps/orion/internal/config/config_test.go`](/areas/apps/orion/internal/config/config_test.go), [`areas/apps/orion/cmd/orion/main_test.go`](/areas/apps/orion/cmd/orion/main_test.go), [`areas/apps/orion/internal/clock/doc.go`](/areas/apps/orion/internal/clock/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/console/doc.go`](/areas/apps/orion/internal/console/doc.go) (doc.go placeholder)
 <!-- refs:end -->

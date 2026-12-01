@@ -40,7 +40,7 @@ Each unit first checked its file with `--verify-config` (exit `78` on a bad file
 → { "session_id": "s-31c0" }
 ```
 
-`daq-main` moves from `MISSING` to `OFFLINE`, then to `ONLINE` after its first health report says `LINK_STATE_UP`. The first message on each of its streams (telemetry, health) carries its binding: `component_id`, `instance_id` and `session_id`. The CAN sources and, at Mission Control, `can-ltt-1`, `can-ltt-2` and `rlcs` do the same. A CAN source's `Register` reply also carries the operation definitions for its devices, which it checks against its own RocketCAN definitions before it opens its command channel.
+`daq-main` moves from `MISSING` to `OFFLINE`, then to `ONLINE` after its first health report says `LINK_STATE_UP`. The first message on each of its streams (telemetry, health) carries its binding: `component_id`, `instance_id` and `session_id`. The CAN sources and, at Mission Control, `can-ltt-1` and `can-ltt-2` do the same. A CAN source's `Register` reply also carries the operation definitions for its devices, which it checks against its own RocketCAN definitions before it opens its command channel.
 
 <!-- refs:start -->
 **References**
@@ -137,32 +137,13 @@ Without `via`, `SubmitCommand` fails with `INVALID_ARGUMENT`, reason `MISSING_VI
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
+- **Decisions:** [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
 - **Requirements:** [ORN-SAFE-04](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-05](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-08](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [LA-TEL-01](appendix-c-requirements.md#telemetry-operator-1), [LA-TEL-02](appendix-c-requirements.md#telemetry-operator-1), [LA-AV-03](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers-bench-mode)
-- **Related sections:** [§3.7](03-design-doc.md#37-commands-and-arming), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§6.13](06-configuration.md#613-the-operations-file-operationstoml), [§9.3](09-clients.md#93-sending-a-command)
+- **Related sections:** [§3.7](03-design-doc.md#37-commands-and-arming), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§6.12](06-configuration.md#612-the-operations-file-operationstoml), [§9.3](09-clients.md#93-sending-a-command)
 - **Tracker issues:** [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service; [#149](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/149) Binder; [#151](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/151) Writer; [#138](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/138) LTT, raw log and replay
 <!-- refs:end -->
 
-## 4.5 RLCS data
-
-The CONTROL operator works the RLCS clientside with its key, as today. The `rlcs` source only reads:
-
-```text
-clientside ──USB 'W…R' packet (~10 Hz)──► rlcs ──► channels on rlcs-clientside:
-  qd301-command, ignition-primary-command, ignition-primary-current, heater-battery-1-voltage, …
-every station sees them within 1 s; Loggers record them. Orion sends nothing to RLCS.
-```
-
-<!-- refs:start -->
-**References**
-
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay)
-- **Requirements:** [ORN-RLCS-01](appendix-c-requirements.md#control-rlcs-operator), [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder)
-- **Related sections:** [§6.8](06-configuration.md#68-rlcs-source-orion-rlcs), [§8.3](08-sources.md#83-rlcs-source-orion-rlcs)
-- **Tracker issues:** [#69](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/69) RLCS Integration; [#156](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/156) Mock RLCS clientside
-<!-- refs:end -->
-
-## 4.6 Something goes wrong: a CAN cable is pulled
+## 4.5 Something goes wrong: a CAN cable is pulled
 
 ```text
 can-injector: port read fails → link_state DOWN, reason READ_ERROR, detail "DOWN: port /dev/ttyACM0 not found; next retry in 1 s"
@@ -180,12 +161,12 @@ channels: STALE → LIVE once two batches arrive within one stale window
 - **Tracker issues:** [#133](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/133) Link interface and serial reconnect; [#153](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/153) CAN health reporter; [#145](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/145) Mock fault flags
 <!-- refs:end -->
 
-## 4.7 Mission Control loses the pad
+## 4.6 Mission Control loses the pad
 
 ```text
 Pad:   server, CAN, DAQ and the EGSE Logger carry on. EGSE files stay complete.
 MC:    the Launch App shows "can't reach Orion" (no heartbeat for 3 s: every pad value shown as
-       not live); can-ltt and rlcs reconnect with backoff.
+       not live); can-ltt-1 and can-ltt-2 reconnect with backoff.
        Commands still queued in can-ltt-N end FAILED (SERVER_LINK_LOST), none written.
        can-ltt-N keeps its batches, raw frames and write results for 30 s and re-sends
        them when it reconnects (open CAN log views fill the hole). Data from an outage longer
@@ -225,7 +206,7 @@ Short drop (≤ 30 s, no local mode): every Launch App stream resumes from its o
 - **Tracker issues:** [#70](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/70) App Integration (local mode); [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender; [#176](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/176) Server acks and backfill routing; [#71](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/71) Logging Service & Format
 <!-- refs:end -->
 
-## 4.8 The server restarts
+## 4.7 The server restarts
 
 ```text
 systemd restarts orion@server-egse-main within seconds (new boot_id); every exit but 78 is restarted.
@@ -236,9 +217,6 @@ CAN:      can-injector, can-upper, can-ltt-N: commands still queued when the lin
           FAILED (SERVER_LINK_LOST), none written. Then the same as daq-main: re-send their whole
           30 s window (batches, raw frames and command write results) under the original sessions.
           A result for a command that ended meanwhile is only recorded, with a "late" event.
-rlcs:     re-registers and sends live data; the packets it read while the server was down come as
-          lost on its first batch (in packets, the loss unit it declared in Register) → an OUTAGE
-          gap with the count.
 Loggers:  resume fails (other boot) → RESYNC gap, then catalog and status, then backfill and live
           batches. Duplicates are dropped by (component_id, instance_id, sequence).
 Events:   the journal reopens; event_seq continues, so apps resume WatchEvents(from_seq) with no gap.
@@ -258,7 +236,7 @@ Arming:   arms aren't kept across a restart: each one ended, with an event; oper
 - **Tracker issues:** [#176](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/176) Server acks and backfill routing; [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender; [#65](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/65) Telemetry Service; [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service
 <!-- refs:end -->
 
-## 4.9 A bench session
+## 4.8 A bench session
 
 ```text
 Engineer plugs a USB debug board into a laptop and picks LOCAL MODE in test in the Launch App,

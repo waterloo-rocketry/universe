@@ -17,7 +17,7 @@ This specification replaces three documents. The CAN- and DAQ-specific changes a
 | LTT read-only; one LTT source | Two-way; one source per ground station (more than one); command routes with `via` (ADR-005, ADR-021) |
 | Binary live-telemetry format (`format = "telemetry"`, keepalive) | Dropped from v1: the LTT respin uses a USB debug board, read as `usb` (ADR-005) |
 | Fake source data not covered | `SIMULATED` and refused in ops, like mock and replay (ADR-027) |
-| RLCS commands through Orion | RLCS read-only; RLCS-owned actuators refused in ops; ground QD301/ignition (auto-sequencing) is outside software (ADR-006) |
+| RLCS commands through Orion | RLCS doesn't connect to Orion in v1.0 (no RLCS source); RLCS-owned actuators refused in ops; ground QD301/ignition (auto-sequencing) is outside software (ADR-006) |
 | Only actuator `set-state` | Plus named operations from one reviewed operations file; subsystems (ADR-035) |
 | Raw sends on the umbilical with arming | Raw and scripted sends test-only (ADR-042) |
 | Core logging, no event log | Server event journal, shared zero offsets, shipped diagnostic logs (ADR-037, ADR-040) |
@@ -45,7 +45,7 @@ This specification replaces three documents. The CAN- and DAQ-specific changes a
 
 ## Chapter 3 restructured into the design doc (29 November 2026)
 
-Chapter 3 was renamed from "Architecture" (`03-architecture.md`) to "Design doc" (`03-design-doc.md`). Its content was regrouped into Parts A to D, every section now has the same layout, and a one-page list of every decision was added ([§3.1](03-design-doc.md#31-decisions-at-a-glance)). The former §3.11 (process model, IPC and coordination) was split up: each decision went to the design doc section it belongs to, and each rule and example to the chapter that specifies that topic (§2.2, §5.1a, §5.15, §5.17, §6.16, §7.12, §7.14, §9.5). No decision changed. Old section numbers map to new ones as follows:
+Chapter 3 was renamed from "Architecture" (`03-architecture.md`) to "Design doc" (`03-design-doc.md`). Its content was regrouped into Parts A to D, every section now has the same layout, and a one-page list of every decision was added ([§3.1](03-design-doc.md#31-decisions-at-a-glance)). The former §3.11 (process model, IPC and coordination) was split up: each decision went to the design doc section it belongs to, and each rule and example to the chapter that specifies that topic (§2.2, §5.1a, §5.15, §5.17, §6.15, §7.12, §7.14, §9.5). No decision changed. Old section numbers map to new ones as follows:
 
 | Before | After |
 | --- | --- |
@@ -60,9 +60,9 @@ Chapter 3 was renamed from "Architecture" (`03-architecture.md`) to "Design doc"
 | §3.9 Migration: the Omnibus adapter | [§3.12](03-design-doc.md#312-migration-the-omnibus-adapter) |
 | §3.10 Shared code | [§3.13](03-design-doc.md#313-shared-code) |
 | §3.11 Process model, IPC and coordination (intro and diagram) | [§3.3](03-design-doc.md#33-processes-and-placement) |
-| §3.11.1 Why separate processes, not goroutines | Decision: [§3.3](03-design-doc.md#33-processes-and-placement); reasons: [ADR-003](10-decisions.md#adr-003-one-source-per-process); rules: [§6.16](06-configuration.md#616-deployment-and-supervision) rule 1, [§7.12](07-source-runtime.md#712-containment) |
+| §3.11.1 Why separate processes, not goroutines | Decision: [§3.3](03-design-doc.md#33-processes-and-placement); reasons: [ADR-003](10-decisions.md#adr-003-one-source-per-process); rules: [§6.15](06-configuration.md#615-deployment-and-supervision) rule 1, [§7.12](07-source-runtime.md#712-containment) |
 | §3.11.2 How processes communicate (IPC) | Decision: [§3.9](03-design-doc.md#39-transport-and-connections); rules and listener code: [§5.1a](05-wire-contract.md#51a-transport) |
-| §3.11.3 Starting, stopping and supervising processes | Decision: [§3.11](03-design-doc.md#311-configuration-deployment-and-supervision); rules, units and `orion-ctl`: [§6.16](06-configuration.md#616-deployment-and-supervision); Mission Control: [§9.5](09-clients.md#95-launch-app-backend) rules 8–9; every role's lifecycle: [§7.14](07-source-runtime.md#714-lifecycle) |
+| §3.11.3 Starting, stopping and supervising processes | Decision: [§3.11](03-design-doc.md#311-configuration-deployment-and-supervision); rules, units and `orion-ctl`: [§6.15](06-configuration.md#615-deployment-and-supervision); Mission Control: [§9.5](09-clients.md#95-launch-app-backend) rules 8–9; every role's lifecycle: [§7.14](07-source-runtime.md#714-lifecycle) |
 | §3.11.4 What stays consistent when one process restarts | Decision: [§3.10](03-design-doc.md#310-delivery-reconnects-and-restarts); rules and table: [§5.17](05-wire-contract.md#517-restarts) |
 | §3.11.5 Data versus diagnostic logs | Decision: [§3.8](03-design-doc.md#38-health-status-and-logs); rules: [§5.15](05-wire-contract.md#515-logs) rules 0–0a, [§7.15](07-source-runtime.md#715-diagnostic-logs) |
 | §3.11.6 Parent and child Orion devices | Decision: [§3.2](03-design-doc.md#32-system-overview) (Not doing), [§3.3](03-design-doc.md#33-processes-and-placement), [§3.4](03-design-doc.md#34-local-mode); rules: [§2.2](02-terms.md#22-processes-and-roles) (Orion Server), [§9.5](09-clients.md#95-launch-app-backend) rule 9 |

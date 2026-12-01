@@ -16,16 +16,16 @@ Each term is defined once, here. Later chapters use these meanings only.
 - **USB debug board:** a board that bridges a CAN bus to a computer over USB, using the USB debug text protocol (`$SID:data` lines in, `m<SID>,<data>;<CRC8>` commands out).
 - **LTT (live telemetry):** the two-way radio link between the rocket and the ground, working on the pad and in flight.
 - **LTT ground station:** a radio, pointed at the rocket by hand, with a USB debug board attached. It sits at Mission Control. There's more than one, each with its own source (`can-ltt-1`, `can-ltt-2`, …), read with the USB debug protocol (`format = "usb"`).
-- **RLCS:** the remote launch control system for fill valves, tank heating and ignition. Its **towerside** (relays at the pad) talks only to its **clientside** (the operator box at Mission Control, with switches and a physical key) over its own radio. Only the clientside has a computer link (USB serial).
+- **RLCS:** the remote launch control system for fill valves, tank heating and ignition. Its **towerside** (relays at the pad) talks only to its **clientside** (the operator box at Mission Control, with switches and a physical key) over its own radio. Orion doesn't connect to RLCS: there's no RLCS source in v1.
 - **LabJack (T7):** the DAQ hardware reading pressure transducers, load cells and thermistors.
 
 ## 2.2 Processes and roles
 
 - **Process:** one running copy of the `orion` binary, started as `orion <role> <file.toml>`.
-- **Role:** what a process does: `server`, `daq`, `can`, `rlcs`, `fake`, `logger`, `replay` or `omnibus` (the migration adapter).
+- **Role:** what a process does: `server`, `daq`, `can`, `fake`, `logger`, `replay` or `omnibus` (the migration adapter).
 - **Orion Server (server):** the one process that keeps the catalog and latest values, judges freshness, routes data to sinks and commands to sources, and journals commands. It knows no hardware. There's exactly one in an operation, and there are no child servers: a local-mode server is used *instead of* the pad's, never alongside or under it.
-- **Source:** a process that owns one hardware connection (or a simulation of one), and publishes its data to the server. It may also execute commands for devices it owns. Examples: `can-injector`, `can-ltt-1`, `daq-main`, `rlcs`.
-- **Connection:** the kind of link a source talks over: `UMBILICAL`, `LIVE_TELEMETRY`, `USB_DEBUG`, `LABJACK`, `RLCS_CLIENTSIDE`, `NONE` or `OMNIBUS`.
+- **Source:** a process that owns one hardware connection (or a simulation of one), and publishes its data to the server. It may also execute commands for devices it owns. Examples: `can-injector`, `can-ltt-1`, `daq-main`.
+- **Connection:** the kind of link a source talks over: `UMBILICAL`, `LIVE_TELEMETRY`, `USB_DEBUG`, `LABJACK`, `NONE` or `OMNIBUS`.
 - **Sink:** a client that takes data from the server and records or displays it. Loggers, the Launch App and DAQms are sinks.
 - **Logger:** a sink that writes recordings to files, on the EGSE PC (**EGSE files**) or on an operator laptop (**operator files**).
 - **App:** a sink that people use: the Launch App, DAQms or Data Studio.
@@ -33,12 +33,12 @@ Each term is defined once, here. Later chapters use these meanings only.
 - **Local mode:** the one Launch App mode besides the default (a client of the pad's server). Chosen explicitly, the backend starts a local Orion server plus the sources the operator picks (LTT ground stations, a desk board, …), and its client switches to that server. The local server runs in `ops` (replacing the pad when it's unreachable: every safety rule on) or `test` (the bench: raw sends, mocks and replay allowed).
 - **Mode:** `ops` (operations) or `test`. Fake, mock and replay sources, and raw and scripted CAN sends, work only in `test`.
 - **Node:** one computer running Orion processes (the EGSE PC, a Mission Control laptop).
-- **Supervisor:** what starts, restarts and stops the Orion processes on a node: systemd (`orion.target`) on the EGSE PC (§6.16), the Launch App backend on a Mission Control laptop (§9.5).
+- **Supervisor:** what starts, restarts and stops the Orion processes on a node: systemd (`orion.target`) on the EGSE PC (§6.15), the Launch App backend on a Mission Control laptop (§9.5).
 - **Omnibus adapter:** the `orion omnibus` process that mirrors Omnibus into Orion during migration.
 
 ## 2.3 Data
 
-- **Component:** a source as the server sees it, named by a **component ID** (`can-injector`). One component per source process, except the Omnibus adapter, which registers one component per mirrored Omnibus source ([§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus)).
+- **Component:** a source as the server sees it, named by a **component ID** (`can-injector`). One component per source process, except the Omnibus adapter, which registers one component per mirrored Omnibus source ([§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus)).
 - **Device:** a physical thing a component knows about, named by a **device ID** (`injector-rocket`, `labjack-t7`, `ox-injector-valve`).
 - **Channel:** one measurement or state on a device, named by a **channel ID** (`opt-301-ox-tank`, `state`).
 - **Channel key:** `component/device/channel`, for example `daq-main/labjack-t7/opt-301-ox-tank`. It is never renamed.
@@ -49,7 +49,7 @@ Each term is defined once, here. Later chapters use these meanings only.
 - **Voltage reading:** the raw voltage behind a calibrated DAQ value. Every DAQ sample carries one.
 - **Problem:** a per-value mark saying why a value is bad (`SKIPPED_SCAN`, `NO_CALIBRATED_VALUE`, `OUT_OF_RANGE`, `UNDECODABLE`). A value is **invalid** exactly when a problem covers it.
 - **Quality:** a whole-series label: `VALID`, or `SIMULATED` (from a fake, mock or replay source).
-- **Lost:** a count of data a source lost before sending, with its unit (frames, scans, samples or packets). Every source reports it, acked or not.
+- **Lost:** a count of data a source lost before sending, with its unit (frames, scans, samples or batches). Every source reports it, acked or not.
 - **Gap:** a message telling a receiver (a sink, or the server) that data is missing, with how much and why. It's what a receiver gets for anything its sender no longer holds when it resumes (§5.16).
 - **Raw CAN frame:** a CAN frame exactly as received or sent: SID, data bytes and time. Sent to the server for the CAN log view, and backfilled after a reconnect so an open view has no holes. Loggers don't record raw frames; the CAN source's `.canlog` is the raw record.
 - **Unit:** a short string from one documented list (`psi`, `degC`, `counts`, …).

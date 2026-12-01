@@ -19,7 +19,7 @@ Every record below, in one table. **Status** is the decision's state in this dra
 | [ADR-003](#adr-003-one-source-per-process) | One source per process | Architecture and placement | Decided | Revised (30 November 2026) |
 | [ADR-004](#adr-004-placement) | Placement | Architecture and placement | Decided | — |
 | [ADR-005](#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each) | LTT ground stations are radios plus USB debug boards; two-way; one source each | Architecture and placement | Decided | Revised (meeting 2026-11-26) |
-| [ADR-006](#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops) | RLCS is read-only in Orion; RLCS-owned actuators refused in ops | Architecture and placement | Decided | Revised (meeting 2026-11-26); Revised |
+| [ADR-006](#adr-006-rlcs-owned-actuators-are-refused-in-ops) | RLCS-owned actuators are refused in ops | Architecture and placement | Decided | Revised (meeting 2026-11-26); Revised |
 | [ADR-007](#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend) | Launch App: a dumb Electron app with a bundled Go backend | Architecture and placement | Decided | Revised (meeting 2026-11-26) |
 | [ADR-008](#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route) | USB debug connections are two-way, under the same rules as every route | Architecture and placement | Decided | Revised (meeting 2026-11-26) |
 | [ADR-009](#adr-009-one-versioned-contract-hello-first) | One versioned contract; `Hello` first | Data on the wire | Decided | — |
@@ -80,7 +80,7 @@ Every record below, in one table. **Status** is the decision's state in this dra
 ### ADR-002: One binary; the role is a subcommand
 
 - **Context:** deducing the role from the TOML meant decoding into a generic shape before knowing the right struct.
-- **Decision:** `orion <role> <file.toml>`, `--verify-config` (`-t`), `--console`, `--version` (`-v`: the build version and the API version) and `--help` (`-h`). Roles: `server`, `daq`, `can`, `rlcs`, `fake`, `logger`, `replay`, and `omnibus` (the migration adapter, ADR-044).
+- **Decision:** `orion <role> <file.toml>`, `--verify-config` (`-t`), `--console`, `--version` (`-v`: the build version and the API version) and `--help` (`-h`). Roles: `server`, `daq`, `can`, `fake`, `logger`, `replay`, and `omnibus` (the migration adapter, ADR-044).
 - **Consequences:** each role decodes a typed struct, so a failed decode is a failed check. systemd units name the role explicitly.
 - *Revised (29 November 2026):* the `orion version` subcommand became the `--version` / `-v` flag, with `--help` / `-h` added, as merged in universe; `--version` also prints the API version once the contract exists.
 
@@ -102,10 +102,10 @@ Every record below, in one table. **Status** is the decision's state in this dra
 
 ### ADR-004: Placement
 
-- **Context:** the decision log put everything on the EGSE PC, while the hardware, the PDR minutes and Omnibus put LTT and RLCS at Mission Control.
+- **Context:** the decision log put everything on the EGSE PC, while the hardware, the PDR minutes and Omnibus put the LTT ground stations at Mission Control.
 - **Decision:**
     - **EGSE PC:** server, umbilical CAN sources, DAQ source, a Logger.
-    - **Mission Control:** the LTT CAN sources, the RLCS source, the Launch App (with its Logger).
+    - **Mission Control:** the LTT CAN sources, the Launch App (with its Logger).
 - **Consequences:** this matches Omnibus. LTT data reaches other stations through the server; the Launch App's local mode covers losing the pad.
 
 ### ADR-005: LTT ground stations are radios plus USB debug boards; two-way; one source each
@@ -118,14 +118,13 @@ Every record below, in one table. **Status** is the decision's state in this dra
     - this year's respin also uses a USB debug board, so the binary live-telemetry format is dropped from v1 (Omnibus keeps it as the fallback).
 - **Consequences:** a value's component ID is its path. Parsley-go and the CAN source implement only the `usb` format. *Revised (meeting 2026-11-26).*
 
-### ADR-006: RLCS is read-only in Orion; RLCS-owned actuators refused in ops
+### ADR-006: RLCS-owned actuators are refused in ops
 
-- **Context:** ORN-SAFE-06 requires Orion, in ops, to refuse `ACTUATOR_CMD` for the ox injector valve, the fuel injector valve and ignition, "whatever the client sends", because RLCS and its control key own them. ORN-RLCS-01 still requires RLCS state to be shown and recorded.
+- **Context:** ORN-SAFE-06 requires Orion, in ops, to refuse `ACTUATOR_CMD` for the ox injector valve, the fuel injector valve and ignition, "whatever the client sends", because RLCS and its control key own them. RLCS doesn't connect to Orion in v1.0: it neither goes through Orion nor needs Orion to operate.
 - **Decision:**
-    - the RLCS source reads the clientside over USB on the Mission Control laptop and publishes **telemetry only**;
-    - the Omnibus switch → CAN path is **not** carried into Orion;
     - in ops, every CAN source refuses any command, operation or frame that would send `ACTUATOR_CMD` for `OX_INJECTOR_VALVE`, `FUEL_INJECTOR_VALVE` or `IGNITION`, and `--verify-config` rejects configs that offer them;
-    - RLCS v4 is deferred.
+    - the Omnibus switch → CAN path is **not** carried into Orion;
+    - Orion has **no RLCS source** in v1.0: it neither reads nor commands RLCS. Reading RLCS (ORN-RLCS-01), including RLCS v4, is **Deferred**; it may be added in a later version (v1.1) if it's needed, since RLCS may have changed a lot by then (§12.3).
 - **Consequences:**
     - An Orion restart can't change valve or ignition state (ORN-SAFE-03).
     - Ground commands for QD301 and ignition are auto-sequencing, which is completely outside software's scope and ownership. *Revised (meeting 2026-11-26).*
@@ -181,8 +180,8 @@ Every record below, in one table. **Status** is the decision's state in this dra
 ### ADR-013: Loss counting and gaps
 
 - **Context:** three loss fields existed, each with a different unit.
-- **Decision:** `lost` plus `lost_unit` on the batch, from every source, acked or not (units: frames, scans, samples, batches, and RLCS packets). `Gap { count, unit, reason }` goes to affected subscribers.
-- **Consequences:** sinks can compare losses across sources. *Revised (29 November 2026):* sources that aren't acked report outage loss too; `LOST_UNIT_PACKETS` added for RLCS.
+- **Decision:** `lost` plus `lost_unit` on the batch, from every source, acked or not (units: frames, scans, samples and batches). `Gap { count, unit, reason }` goes to affected subscribers.
+- **Consequences:** sinks can compare losses across sources. *Revised (29 November 2026):* sources that aren't acked report outage loss too.
 - *Revised (30 November 2026):* a count that isn't known is absent, never 0: `Gap.count` and the other loss counts are proto3 `optional` (ADR-049). Each source declares its loss unit once, in `Register`, and each batch says how many units it covers; loss not yet reported carries forward. A DAQ stream restart or reopen gives a `STREAM_RESTART` gap with no count: Orion doesn't estimate the hole.
 
 ### ADR-014: Time fields and clocks
@@ -232,15 +231,15 @@ Every record below, in one table. **Status** is the decision's state in this dra
     - **raw CAN frames** (`PublishRawCan`, for the Launch App's CAN log view) are acked and backfilled the same way, on their own stream with `raw_resume_after`, so an open log view has no hole after a short outage. The server forwards re-sent frames marked `backfill`; apps insert them in frame order (`frame_seq`, ties by `received_unix`). Frames given up are reported like batches: `lost` from the source, and a `Gap` (`OUTAGE`, `LOST_AT_SOURCE`, or `LOST_IN_TRANSIT` for a slow view) in open views (29 November 2026). Loggers don't record raw frames; the CAN source's `.canlog` is the raw record (ADR-038). The server keeps only a 30 s resume buffer for the log view, so a view opened fresh starts empty (ADR-048);
     - **nothing that goes server → source is backfilled** (commands, raw sends, `Cancel`, `Query`): a command is never re-sent, and one not written before its deadline expires. Health and heartbeats aren't backfilled either;
     - **final states never change:** a backfilled result or status that arrives after its command is final (for example `UNCONFIRMED` after the confirm timeout) is recorded with a "late" event, and the command stays as it was;
-    - **RLCS and the fake source aren't acked:** after a reconnect they send live data only. RLCS keeps Omnibus's behaviour (ZMQ publish, no acks or re-sends) (29 November 2026). They count what they read but couldn't send while disconnected, and report it in `lost` on their first batch after re-registering (RLCS in `LOST_UNIT_PACKETS`), so the first-batch rule makes an `OUTAGE` gap with a count;
-    - **the Omnibus adapter isn't acked** for any component, whatever its kind: after a reconnect it sends live data only, and reports what it couldn't send in `lost`, like RLCS (29 November 2026, cross-check);
+    - **the fake source isn't acked:** after a reconnect it sends live data only. It counts what it made but couldn't send while disconnected, and reports it in `lost` on its first batch after re-registering, so the first-batch rule makes an `OUTAGE` gap with a count;
+    - **the Omnibus adapter isn't acked** for any component, whatever its kind: after a reconnect it sends live data only, and reports what it couldn't send in `lost`, like the fake source (29 November 2026, cross-check);
     - **a component restart** (a new `instance_id`) loses its unacknowledged data: the server sends subscribers and Loggers a `Gap { reason: RESYNC }` with no count for it (amount unknown);
     - every source sends a random `instance_id`, and Loggers drop duplicates by `(component_id, instance_id, sequence)`;
     - the sender assigns `sequence`, which never resets within an instance;
     - snapshots and subscriptions line up on `revision`.
 - **Consequences:** DAQ and CAN lose nothing for outages shorter than 30 s, and restarts aren't mistaken for duplicates. Re-sent data reaches the server late and goes on to the history, open screens and Loggers (ADR-048). A command pending during a short outage can still be confirmed by backfilled status, within its timeout. Data is lost only when an outage outlasts the window (an `OUTAGE` gap) or the window overflows; the Pi benchmark must show zero drops at full load (ORN-SW-10).
 - *Revised (27 November 2026):* the meeting (26 November) had made CAN live only, with no re-send; CAN now backfills its source → server data like DAQ. Raw CAN frames were briefly made live only, then backfilled again to fill holes in the CAN log view; they're still not recorded by Loggers.
-- *Revised (29 November 2026):* RLCS stays unacked, as in Omnibus; raw-frame loss is reported explicitly (`PublishRawCanRequest.lost`, `SubscribeRawCanResponse.gap`). Later the same day: sources that aren't acked report what they couldn't send in `lost` (an `OUTAGE` gap); a component restart gives a `RESYNC` gap with count 0; the Omnibus adapter isn't acked for any component.
+- *Revised (29 November 2026):* raw-frame loss is reported explicitly (`PublishRawCanRequest.lost`, `SubscribeRawCanResponse.gap`). Later the same day: sources that aren't acked report what they couldn't send in `lost` (an `OUTAGE` gap); a component restart gives a `RESYNC` gap with count 0; the Omnibus adapter isn't acked for any component.
 - *Revised (30 November 2026):* every source stream names its component, instance and session in its first message (`SourceBinding`), so binding never depends on the HTTP connection. A second registration of a component that's still connected is refused (`ALREADY_EXISTS`), even from the same instance; it succeeds once keepalive (1 s ping, 3 s timeout) drops the old connection. The server discards (but acks) a batch it already took, and closes a stream that skips a sequence, so the source resumes from the hole. Backfilled samples never make a channel `LIVE`. Acked sources report loss given up during an outage on their first newly built batch. The 30 s window runs on the source's monotonic clock from when an item was published.
 
 ### ADR-019: Recording and replay
@@ -309,7 +308,7 @@ Every record below, in one table. **Status** is the decision's state in this dra
     - the port grammar (`mock:<scenario>` in-process, `auto` test-only); `file:` is only `orion replay`'s input, never a source port (ADR-019);
     - one config toolkit (strict decode, path-qualified issues, defaults step);
     - one ID validator and channel-key type in Go and TS;
-    - a source file keeps `type` in `[source]` (`can`, `daq`, `rlcs`, `fake`), checked against the subcommand before any other check, so a file given to the wrong role gets one clear error. The role still comes from the subcommand.
+    - a source file keeps `type` in `[source]` (`can`, `daq`, `fake`), checked against the subcommand before any other check, so a file given to the wrong role gets one clear error. The role still comes from the subcommand.
 - **Consequences:** typos fail the check. New key names are C-4. *Revised (26 November 2026): `type` kept as a cross-check.* *Revised (29 November 2026):* `file:` left the source port grammar (only `orion replay`'s input).
 
 ### ADR-026: The shared source runtime
@@ -339,7 +338,7 @@ Every record below, in one table. **Status** is the decision's state in this dra
     - `mock:<scenario>` runs in-process;
     - one fault vocabulary (`link_down`, `silence`, `stall`, `device_restart`, `corrupt`, `withhold_confirmation`) with `at_s`/`for_s`;
     - Python serial mocks are kept only for byte-level tests;
-    - one shared scenario, `mock:cold-flow` (`mock-daq`, `mock-can`, `mock-rlcs`), defined in §6.12.1, is the single definition of the mock data (it replaces the earlier interface draft's tables: id `mock-daq`, the pad's real sensors, spares disabled, about 200 frames/s, replies after `confirm_settle_ms` + 50 ms);
+    - one shared scenario, `mock:cold-flow` (`mock-daq`, `mock-can`), defined in §6.11.1, is the single definition of the mock data (it replaces the earlier interface draft's tables: id `mock-daq`, the pad's real sensors, spares disabled, about 200 frames/s, replies after `confirm_settle_ms` + 50 ms);
     - apps test against the Orion mocks;
     - a mock commandable actuator reports its new state `confirm_settle_ms` + 50 ms after a write, so commands confirm;
     - fake, mock and replay data are `SIMULATED`, and an ops server refuses all three.
@@ -424,8 +423,8 @@ Every record below, in one table. **Status** is the decision's state in this dra
     - channels whose value is a set of active error names are marked `error_set`;
     - the server keeps per-name first/last-seen history for the operations session (§2.5; `ListErrors`, `WatchErrors`), rebuilt from the journal's `ERROR` events after a server restart;
     - appearances and clearances become events, and are recorded;
-    - a source marks a channel `error_set` only when it has names for the errors. RLCS's error code is a plain number with no bit or name table yet, so it's published as the number channel `error-code` (unit `counts`); an error-set channel is added once a table is agreed with the RLCS team (C-10).
-- **Consequences:** history doesn't depend on when an app opened. The server sees only names, not CAN. *Revised (29 November 2026):* the history covers the operations session; the RLCS error code is a number until its table exists.
+    - a source marks a channel `error_set` only when it has names for the errors; an error code with no agreed name table is published as a number channel instead.
+- **Consequences:** history doesn't depend on when an app opened. The server sees only names, not CAN. *Revised (29 November 2026):* the history covers the operations session.
 
 ### ADR-037: The server event journal and shared zero offsets
 
@@ -494,15 +493,15 @@ Every record below, in one table. **Status** is the decision's state in this dra
 ### ADR-044: The Omnibus adapter
 
 - **Context:** ORN-SW-07 requires Omnibus to stay fully usable and run beside Orion undisturbed until each migration stage is approved. LA-SW-02 requires the Launch App to work against Omnibus without two copies of each module.
-- **Decision:** `orion omnibus` (a role on the shared runtime, on the EGSE PC) subscribes to every Omnibus channel and mirrors it into Orion, and enables every Omnibus feature, including command forwarding, through Orion's API. The requirements still apply inside Orion: RLCS-owned actuators and raw sends are refused in ops.
-    - **Keys:** device and channel names follow the native rules; only the component differs. Omnibus publishes Python Parsley's names, so the adapter translates them to the RocketCAN names first (§8.6.2 rule 3a).
-    - **No raw frames:** Omnibus publishes only decoded messages, so the adapter publishes no raw CAN frames; the CAN log view says so (§8.6.2 rule 4a). *Revised (29 November 2026).*
-    - **Several components, one process:** the adapter registers one component per mirrored Omnibus source (`omnibus-daq-ljm`, `omnibus-can-…`, `omnibus-rlcs`), each on its own connection (`Hello`, `Register`, streams). It's one of two exceptions to ADR-003; the other is `orion replay` (ADR-019).
+- **Decision:** `orion omnibus` (a role on the shared runtime, on the EGSE PC) subscribes to every Omnibus channel except RLCS's and mirrors it into Orion, and enables every Omnibus feature, including command forwarding, through Orion's API. The requirements still apply inside Orion: RLCS-owned actuators and raw sends are refused in ops.
+    - **Keys:** device and channel names follow the native rules; only the component differs. Omnibus publishes Python Parsley's names, so the adapter translates them to the RocketCAN names first (§8.5.2 rule 3a).
+    - **No raw frames:** Omnibus publishes only decoded messages, so the adapter publishes no raw CAN frames; the CAN log view says so (§8.5.2 rule 4a). *Revised (29 November 2026).*
+    - **Several components, one process:** the adapter registers one component per mirrored Omnibus source (`omnibus-daq-ljm`, `omnibus-can-…`), each on its own connection (`Hello`, `Register`, streams). It's one of two exceptions to ADR-003; the other is `orion replay` (ADR-019).
     - **No backfill:** none of its components is acked (`acked_delivery = false`), whatever its kind. After a reconnect it sends live data only and reports what it couldn't send in `lost` (an `OUTAGE` gap). `backfill_window_s` in its file is an error.
     - **Command confirmation:** the adapter numbers every `CAN/Parsley` message it receives, per component, in `source_seqs`, and `Write` returns the current number as `seq_at_write`, so adapter commands confirm with the normal rule.
     - **No read-only mode:** per-target ownership (`native_command_devices`) is the only control over what it commands.
     - **No reverse bridge:** after a part is cut over, Omnibus runs with only its native components.
-- **Consequences:** apps use one Orion contract before and after each cutover. Design in §8.6. Without backfill, a link drop between the adapter and the server loses what Omnibus published meanwhile, counted in `lost`. *Revised (29 November 2026):* no backfill for any component (this replaces "each follows its native delivery rule"); message numbers for command confirmation; no read-only mode.
+- **Consequences:** apps use one Orion contract before and after each cutover. Design in §8.5. Without backfill, a link drop between the adapter and the server loses what Omnibus published meanwhile, counted in `lost`. *Revised (29 November 2026):* no backfill for any component (this replaces "each follows its native delivery rule"); message numbers for command confirmation; no read-only mode.
 - *Revised (30 November 2026):* a component with no message for 5 s (the limit Omnibus's own receivers use) is `DOWN` (`OMNIBUS_UNREACHABLE`). Skipped DAQ scans aren't marked, as in Omnibus. An Omnibus unit not on the unit list is passed through, and the channel is flagged `unit_unlisted`. The native DAQ file uses the adapter's channel IDs (ADR-031).
 
 ### ADR-045: Data Studio owns export, logger dumps and long-term history

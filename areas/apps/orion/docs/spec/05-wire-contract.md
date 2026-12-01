@@ -185,7 +185,7 @@ message SessionRefusal {
 1. Every client (source, app, Logger) MUST call `SessionService.Hello` first, on every connection and after every reconnect [ADR-009].
 2. The server MUST answer `FAILED_PRECONDITION` with a `SessionRefusal`:
     - `VERSION_MISMATCH` when `api_version` differs, for every role;
-    - `MODE_MISMATCH` when a **source** role (`DAQ`, `CAN`, `RLCS`, `FAKE`, `REPLAY`, `OMNIBUS_ADAPTER`) declares a different `mode`, after reading `UNSPECIFIED` as ops. Apps and Loggers aren't checked: they learn the server's mode from `HelloResponse.mode`, so the Launch App can connect to its own local test server.
+    - `MODE_MISMATCH` when a **source** role (`DAQ`, `CAN`, `FAKE`, `REPLAY`, `OMNIBUS_ADAPTER`) declares a different `mode`, after reading `UNSPECIFIED` as ops. Apps and Loggers aren't checked: they learn the server's mode from `HelloResponse.mode`, so the Launch App can connect to its own local test server.
 
    The client MUST then stop and show both versions (or both modes).
 2a. **Typed refusals.** Every refusal of `Hello`, `Register` or a source stream MUST carry a `SessionRefusal` error detail with its `SessionReason`:
@@ -240,7 +240,7 @@ func sessionRefusal(code connect.Code, reason orionv1.SessionReason, detail stri
 // isSourceRole: the roles whose mode the server checks (apps and Loggers learn it from the reply).
 func isSourceRole(r orionv1.Role) bool {
     switch r {
-    case orionv1.Role_ROLE_DAQ, orionv1.Role_ROLE_CAN, orionv1.Role_ROLE_RLCS, orionv1.Role_ROLE_FAKE,
+    case orionv1.Role_ROLE_DAQ, orionv1.Role_ROLE_CAN, orionv1.Role_ROLE_FAKE,
         orionv1.Role_ROLE_REPLAY, orionv1.Role_ROLE_OMNIBUS_ADAPTER:
         return true
     }
@@ -383,12 +383,11 @@ enum Role {
   ROLE_SERVER = 1;
   ROLE_DAQ = 2;
   ROLE_CAN = 3;
-  ROLE_RLCS = 4;
-  ROLE_FAKE = 5;
-  ROLE_LOGGER = 6;
-  ROLE_REPLAY = 7;
-  ROLE_APP = 8;              // Launch App backend, DAQms, other clients
-  ROLE_OMNIBUS_ADAPTER = 9;  // CLI role `orion omnibus`
+  ROLE_FAKE = 4;
+  ROLE_LOGGER = 5;
+  ROLE_REPLAY = 6;
+  ROLE_APP = 7;              // Launch App backend, DAQms, other clients
+  ROLE_OMNIBUS_ADAPTER = 8;  // CLI role `orion omnibus`
 }
 
 // Where a source's data really comes from. Set by code from the port scheme,
@@ -397,11 +396,10 @@ enum SourceType {
   SOURCE_TYPE_UNSPECIFIED = 0;
   SOURCE_TYPE_CAN = 1;
   SOURCE_TYPE_DAQ = 2;
-  SOURCE_TYPE_RLCS = 3;
-  SOURCE_TYPE_FAKE = 4;      // random numbers for development; data is SIMULATED; refused in ops
-  SOURCE_TYPE_MOCK = 5;      // mock:<scenario> ports; data is SIMULATED; refused in ops
-  SOURCE_TYPE_REPLAY = 6;    // the replay role (orion replay, its file: input); data is SIMULATED; refused in ops
-  SOURCE_TYPE_OMNIBUS_ADAPTER = 7;
+  SOURCE_TYPE_FAKE = 3;      // random numbers for development; data is SIMULATED; refused in ops
+  SOURCE_TYPE_MOCK = 4;      // mock:<scenario> ports; data is SIMULATED; refused in ops
+  SOURCE_TYPE_REPLAY = 5;    // the replay role (orion replay, its file: input); data is SIMULATED; refused in ops
+  SOURCE_TYPE_OMNIBUS_ADAPTER = 6;
 }
 
 // What kind of link a source talks over. Shown on the connection bar and used
@@ -412,9 +410,8 @@ enum Connection {
   CONNECTION_LIVE_TELEMETRY = 2;  // LTT ground station (radio + USB debug board); two-way
   CONNECTION_USB_DEBUG = 3;       // a USB debug board on a desk or laptop; two-way, same rules as every route
   CONNECTION_LABJACK = 4;
-  CONNECTION_RLCS_CLIENTSIDE = 5;
-  CONNECTION_NONE = 6;            // fake, replay
-  CONNECTION_OMNIBUS = 7;         // the Omnibus adapter (migration)
+  CONNECTION_NONE = 5;            // fake, replay
+  CONNECTION_OMNIBUS = 6;         // the Omnibus adapter (migration)
 }
 
 // Value type of a channel or parameter. UNSPECIFIED is invalid.
@@ -442,7 +439,6 @@ enum LostUnit {
   LOST_UNIT_SCANS = 2;       // DAQ scans (one sample on every channel)
   LOST_UNIT_SAMPLES = 3;
   LOST_UNIT_BATCHES = 4;
-  LOST_UNIT_PACKETS = 5;     // RLCS packets
 }
 
 // One value. Used for command parameters, snapshots and catalog defaults.
@@ -466,12 +462,12 @@ message Range {
 | Enum | Values | `UNSPECIFIED` means |
 | --- | --- | --- |
 | `Mode` | `OPS`, `TEST` | ops |
-| `Role` | `SERVER`, `DAQ`, `CAN`, `RLCS`, `FAKE`, `LOGGER`, `REPLAY`, `APP`, `OMNIBUS_ADAPTER` | invalid |
-| `SourceType` | `CAN`, `DAQ`, `RLCS`, `FAKE`, `MOCK`, `REPLAY`, `OMNIBUS_ADAPTER` | refused in ops |
-| `Connection` | `UMBILICAL`, `LIVE_TELEMETRY`, `USB_DEBUG`, `LABJACK`, `RLCS_CLIENTSIDE`, `NONE`, `OMNIBUS` | read-only |
+| `Role` | `SERVER`, `DAQ`, `CAN`, `FAKE`, `LOGGER`, `REPLAY`, `APP`, `OMNIBUS_ADAPTER` | invalid |
+| `SourceType` | `CAN`, `DAQ`, `FAKE`, `MOCK`, `REPLAY`, `OMNIBUS_ADAPTER` | refused in ops |
+| `Connection` | `UMBILICAL`, `LIVE_TELEMETRY`, `USB_DEBUG`, `LABJACK`, `NONE`, `OMNIBUS` | read-only |
 | `ValueType` | `NUMBER`, `TEXT`, `ENUM`, `FLAG` | invalid |
 | `Quality` | `VALID`, `SIMULATED` | invalid |
-| `LostUnit` | `FRAMES`, `SCANS`, `SAMPLES`, `BATCHES`, `PACKETS` (RLCS) | allowed only where the count is absent (amount unknown, §5.5.4); invalid anywhere else |
+| `LostUnit` | `FRAMES`, `SCANS`, `SAMPLES`, `BATCHES` | allowed only where the count is absent (amount unknown, §5.5.4); invalid anywhere else |
 
 - **`Value`:** exactly one of `number` (double), `text`, `enum_value` (a name from the catalog's `enum_values`) or `flag` (bool). Used for params, snapshots and catalog defaults. Bulk telemetry uses typed columns instead [ADR-010].
 - **`Range`:** `min` and `max` (doubles).
@@ -481,7 +477,7 @@ message Range {
 
 - **Decisions:** [ADR-002](10-decisions.md#adr-002-one-binary-the-role-is-a-subcommand), [ADR-010](10-decisions.md#adr-010-typed-columns), [ADR-012](10-decisions.md#adr-012-per-value-problems-enums-start-at-zero), [ADR-013](10-decisions.md#adr-013-loss-counting-and-gaps), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-027](10-decisions.md#adr-027-mocks), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter)
 - **Requirements:** [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-LOG-02](appendix-c-requirements.md#anyone-reviewing-a-test-event-history)
-- **Related sections:** [§2.2](02-terms.md#22-processes-and-roles), [§6.1](06-configuration.md#61-command-line), [§6.3](06-configuration.md#63-port-grammar-sources), [§8.4](08-sources.md#84-fake-source-orion-fake)
+- **Related sections:** [§2.2](02-terms.md#22-processes-and-roles), [§6.1](06-configuration.md#61-command-line), [§6.3](06-configuration.md#63-port-grammar-sources), [§8.3](08-sources.md#83-fake-source-orion-fake)
 - **Tracker issues:** [#59](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/59) API & Protocol Specifications; [#86](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/86) Message Validation
 <!-- refs:end -->
 
@@ -514,7 +510,7 @@ message TelemetryBatch {
   LostUnit lost_unit = 10;           // must equal the unit the source declared in Register
   repeated ChannelSeries series = 11;  // may be empty if only `lost` is reported
   bool backfill = 12;                // re-sent after the server missed it (§5.16); live subscribers slot it in by sample time
-  uint32 units = 13;                 // how many loss units this batch covers (DAQ: scans; CAN: frames; RLCS: packets)
+  uint32 units = 13;                 // how many loss units this batch covers (DAQ: scans; CAN: frames)
   bool stream_restarted = 14;        // first batch after the source re-anchored its sample times (DAQ: a stream restart, a reopen, or a short read): data before it is missing, amount unknown
   repeated Gap replayed_gaps = 15;   // REPLAY components only: gaps recorded in the file just before this batch's samples, re-sent with their recorded reason and count
 }
@@ -531,14 +527,14 @@ message TelemetryBatch {
 | `lost`, `lost_unit` | uint32, `LostUnit` | Given up at the source since the previous batch, exactly (0 = none), in the unit the source declared in `Register` (§5.5.4) |
 | `series` | repeated `ChannelSeries` | Zero or more; empty only when reporting `lost` |
 | `backfill` | bool | Re-sent after the server missed it (§5.16). Live subscribers and the 10-minute history get it too; apps slot it in by sample time instead of appending |
-| `units` | uint32 | How many loss units the batch covers (DAQ: scans; CAN: frames; RLCS: packets), so a sender that gives the batch up knows how much to report |
+| `units` | uint32 | How many loss units the batch covers (DAQ: scans; CAN: frames), so a sender that gives the batch up knows how much to report |
 | `stream_restarted` | bool | The first batch after the source re-anchored its sample times (DAQ: a stream restart, a reopen, or a short read): data before it is missing, and nobody knows how much |
 | `replayed_gaps` | repeated `Gap` | Replay only: the gaps recorded in the file just before this batch's samples, with their recorded reason and count |
 
 **Rules:**
 
 1. `lost_unit` MUST equal the `lost_unit` the source declared in `Register` (§5.6 rule 2f). The server MUST drop a batch whose unit differs (counted in `rejected`, §5.5.2 rule 5).
-2. `units` MUST be the number of loss units the batch covers: the scans in a DAQ batch, the frames behind a CAN batch, the packets behind an RLCS batch.
+2. `units` MUST be the number of loss units the batch covers: the scans in a DAQ batch, the frames behind a CAN batch.
 3. **Re-anchors.** A source MUST set `stream_restarted` on the first batch it builds after every re-anchor of its sample times: for DAQ, a stream restart, a reopen of the device, or a short read (fewer scans than asked for), since each takes a new time anchor. It MUST NOT estimate how much was missed. The server MUST then send a `Gap { reason: STREAM_RESTART }` with no count, in the source's declared unit, ahead of that batch to every subscriber whose keys include the component and to every Logger (§5.5.4) [ADR-013].
 4. **Replayed gaps.** Replay re-sends the gaps recorded in a file in `replayed_gaps`, on the batch that follows them. Only a component with `source_type` `REPLAY` may set it: the server MUST drop a batch from any other component that carries `replayed_gaps`, and count it in `rejected` (§5.5.2 rule 5). For a replay batch, the server MUST forward each replayed gap, ahead of the batch's samples, to every subscriber whose keys include the component and to every Logger, with the batch's `component_id` and the recorded `reason`, `count` (absent when the recording didn't know it) and `unit` [ADR-013, ADR-019].
 
@@ -749,7 +745,7 @@ enum GapReason {
 
 - **The source** (any source) counts what it had to give up, in the one unit it declared in `Register`, and reports the count in `lost` on a later batch. Loss it hasn't reported yet carries forward to the next batch it builds:
     - an acked source (DAQ, CAN): data from an outage that outlasted its 30 s backfill window, or its window overflowing while connected. An outage shorter than the window loses nothing: the source re-sends after it resumes. Loss given up during an outage MUST be held and reported on the **first newly built batch** after the resume, never on a re-sent one;
-    - a source that isn't acked (RLCS, fake, the Omnibus adapter): what it read but couldn't send while disconnected (RLCS: `PACKETS`; fake: `SAMPLES`), reported on its first batch after re-registering.
+    - a source that isn't acked (fake, the Omnibus adapter): what it read but couldn't send while disconnected (fake: `SAMPLES`), reported on its first batch after re-registering.
 
   The server tells an outage from an overflow the same way for every source: `lost` on the first batch with `backfill = false` after a registration (a reconnect, or a server restart) is `OUTAGE`; any other `lost` is `LOST_AT_SOURCE` (§5.6 rule 2e).
 - **The source, when it re-anchors** (DAQ: a stream restart, a reopen, or a short read): it sets `stream_restarted` on the next batch, and the server sends a `Gap { reason: STREAM_RESTART }` with no count (§5.5.1 rule 3). Orion never estimates the hole from the clock.
@@ -840,7 +836,7 @@ message RegisterRequest {
   string instance_id = 2;     // random per process start: tells a restart from a reconnect
   Mode mode = 3;              // must match the server
   bool acked_delivery = 4;    // acks, backfill and resume: true for the native DAQ and CAN sources only (never the Omnibus adapter)
-  LostUnit lost_unit = 5;     // the one unit this source counts loss in (DAQ: SCANS; CAN: FRAMES; RLCS: PACKETS); required
+  LostUnit lost_unit = 5;     // the one unit this source counts loss in (DAQ: SCANS; CAN: FRAMES; fake: SAMPLES); required
 }
 
 message RegisterResponse {
@@ -926,7 +922,7 @@ message HealthReport {
   double last_activity_unix = 6;     // last data from the hardware; display only
   uint32 lag_ms = 7;                 // from reading to hand-off to the sender (the network isn't counted); drives DEGRADED
   double rate = 8;                   // measured throughput
-  string rate_unit = 9;              // "frames/s", "scans/s", "packets/s"
+  string rate_unit = 9;              // "frames/s", "scans/s"
   map<string, double> counters = 10; // shared names (output_errors, hardware_reconnects, server_reconnects, ...) + source-specific
   ClockInfo clock = 11;              // refreshed about every minute
   StatusReason reason = 12;          // why the link isn't UP, or why the source is degraded; UNSPECIFIED while all is well
@@ -1049,7 +1045,7 @@ message Heartbeat {
 | `instance_id` | Random per process start |
 | `mode` | Must match the server |
 | `acked_delivery` | Acks, backfill and resume. True for the native DAQ and CAN sources only; false for every other source, including every Omnibus adapter component [ADR-018, ADR-044] |
-| `lost_unit` | The one unit the source counts loss in: DAQ `SCANS`, CAN `FRAMES`, RLCS `PACKETS`, fake `SAMPLES`. Required (rule 2f) |
+| `lost_unit` | The one unit the source counts loss in: DAQ `SCANS`, CAN `FRAMES`, fake `SAMPLES`. Required (rule 2f) |
 
 | `RegisterResponse` field | Meaning |
 | --- | --- |
@@ -1080,7 +1076,7 @@ Two words used below:
     - a batch still unacked past the window MUST be given up: its `units` counted in `dropped_<unit>` and added to the next newly built batch's `lost` (rule 2e). Data is lost only when an outage outlasts the window, or the window overflows. The Pi benchmark MUST show zero drops at full load (ORN-SW-10) [ADR-023];
     - **raw CAN frames** (`PublishRawCan`, RX and TX) follow the same rules, with their own message `sequence` (separate from the batch `sequence`) and `raw_resume_after`. This fills the hole an outage would leave in an open CAN log view: the server forwards re-sent frames to `SubscribeRawCan` subscribers marked `backfill`, and apps insert them by instance, then `frame_seq`, within a component (ties by `received_unix`, §5.5.5) instead of appending. Loggers don't record raw frames; the CAN source's `.canlog` is the raw record [ADR-038]. The server keeps only a 30 s resume buffer for the CAN log view (§5.16), so a view opened fresh mid-test starts empty;
     - **command write results** (`DispatchResult`, `SettleUpdate`): the source MUST keep every result it sent within the window and re-send them after it resumes on a new `CommandChannel`; the server MUST de-duplicate them by `command_id` (and kind).
-2a. **Sources without acked delivery** (RLCS, fake, replay, the Omnibus adapter) MUST NOT keep data while disconnected. They MUST count what they read but couldn't send (in `dropped_<unit>`), and report it in `lost` on their first batch after re-registering, so the server turns it into an `OUTAGE` gap with a count (§5.5.4). The server sends no acks on their streams; a replay that publishes raw CAN frames does so live only, the same way.
+2a. **Sources without acked delivery** (fake, replay, the Omnibus adapter) MUST NOT keep data while disconnected. They MUST count what they read but couldn't send (in `dropped_<unit>`), and report it in `lost` on their first batch after re-registering, so the server turns it into an `OUTAGE` gap with a count (§5.5.4). The server sends no acks on their streams; a replay that publishes raw CAN frames does so live only, the same way.
 2b. **What an ack means, and holes:** on each stream (`PublishTelemetry`, and `PublishRawCan` with its own `sequence`), the first message the server receives starts a run. The source sends from `resume_after` + 1, or from the oldest message it still holds if it gave up the ones before, so a jump at the start of a stream is normal: the messages skipped were given up, and their loss is reported in `lost`. After that, every message MUST be exactly one above the previous one. The server MUST set `acked_through` to the last message of the run. A batch the server drops (§5.5.2 rule 5) counts as arrived. When a message arrives after a hole in the same stream, the server MUST NOT take it in or ack it, and MUST close the stream (`ABORTED`, `SEQUENCE_HOLE`). The source then registers again and resumes from `resume_after`, which is the last message before the hole. A source MUST match acks to its window by sequence only, not by `session_id` [ADR-018].
 2c. **What's marked backfill:** after a reconnect, every batch and raw message the source sends from its window MUST carry `backfill: true`, whether or not it was sent before. Batches and raw messages built after the window has drained MUST NOT [ADR-018, ADR-048].
 2d. **Duplicates.** The server MUST discard a batch whose `(instance_id, sequence)` it has already taken in during this boot, and a raw-frame message whose `(instance_id, sequence)` it has already taken in, and MUST still ack it. A discarded duplicate gets no revision, isn't forwarded, and its `lost` is ignored. So history, the board-error tracker and plots never count anything twice [ADR-018].
@@ -1115,7 +1111,7 @@ Two words used below:
 | `detail` | Optional, for people, for example `"next retry in 4 s"` |
 | `last_activity_unix` | Last data from the hardware; display only |
 | `lag_ms` | From reading the hardware to handing the data to the sender; the network isn't counted |
-| `rate`, `rate_unit` | Measured throughput: `frames/s`, `scans/s`, `packets/s` |
+| `rate`, `rate_unit` | Measured throughput: `frames/s`, `scans/s` |
 | `counters` | `map<string, double>`: the shared names (§5.12.1), plus source-specific ones |
 | `clock` | `ClockInfo`, refreshed about every minute [ADR-014] |
 
@@ -1328,7 +1324,7 @@ func (s *Server) PublishTelemetry(ctx context.Context, st *connect.BidiStream[or
 
 - **Decisions:** [ADR-009](10-decisions.md#adr-009-one-versioned-contract-hello-first), [ADR-013](10-decisions.md#adr-013-loss-counting-and-gaps), [ADR-014](10-decisions.md#adr-014-time-fields-and-clocks), [ADR-015](10-decisions.md#adr-015-one-health-core-and-state-rules), [ADR-016](10-decisions.md#adr-016-catalog-names), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-023](10-decisions.md#adr-023-transport-and-the-benchmark-gate), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-027](10-decisions.md#adr-027-mocks), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
 - **Requirements:** [ORN-SW-10](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-DAQ-01](appendix-c-requirements.md#daq-operator), [ORN-SAFE-02](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder)
-- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§5.5.4](#554-gap), [§5.7.2](#572-component-state), [§5.12.2](#5122-queues), [§7.6](07-source-runtime.md#76-delivery), [§8.1.2](08-sources.md#812-reading), [§8.2](08-sources.md#82-daq-source-orion-daq), [§8.3](08-sources.md#83-rlcs-source-orion-rlcs)
+- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§5.5.4](#554-gap), [§5.7.2](#572-component-state), [§5.12.2](#5122-queues), [§7.6](07-source-runtime.md#76-delivery), [§8.1.2](08-sources.md#812-reading), [§8.2](08-sources.md#82-daq-source-orion-daq)
 - **Tracker issues:** [#65](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/65) Telemetry Service; [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender; [#176](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/176) Server acks; [#154](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/154) CAN converter; [#172](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/172) DAQ converter; [#153](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/153) CAN health reporter; [#171](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/171) DAQ health reporter
 - **Code (universe):** [`areas/apps/orion/internal/delivery/doc.go`](/areas/apps/orion/internal/delivery/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/server/doc.go`](/areas/apps/orion/internal/server/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/canbridge/types.go`](/areas/apps/orion/internal/canbridge/types.go)
 <!-- refs:end -->
@@ -1441,14 +1437,14 @@ message DeviceChannels {
 2. **The catalog only grows within a server boot.** A channel MUST NOT be removed during a session. A registration by a new instance adds the devices and channels it declares; a device or channel the new instance no longer declares stays listed until the server restarts (its channels go `STALE`). A channel the new instance declares again keeps its key, and its entry takes the new declaration [ADR-016].
 3. **Error sets:** an `error_set` channel's values are texts: the active error names joined by `|` (`"A|B"`), or `NOMINAL` when none is active [ADR-036].
 4. **Units are checked.** The unit list (§5.11) is binding: the server refuses an unlisted unit from a native source (§5.6 rule 4b), which `--verify-config` already catches. An Omnibus adapter channel is the one exception: its unit passes through from Omnibus, and `unit_unlisted = true` marks it when it isn't on the list [ADR-011, ADR-044].
-5. **Where commands come from.** A device's named operations come from the operations file: the server adds them to the catalog for every component that registers the device, and sends their definitions to that component (§5.6 rule 4d). An actuator's `set-state` comes from the source's own file. `default_ttl_ms` MUST be between 1 and 5000 ms (the delivery window, §5.10 rule 4a). `confirm_timeout_ms` and `confirm_settle_ms` take their defaults from §6.2 when the file doesn't set them; every `CommandInfo` the server publishes carries the values in force, never 0 for "default". Every command MUST have `confirms_via`, with `state_param` or `confirm_value` so the expected value is defined: every named operation must end confirmed or unconfirmed from board telemetry (ORN-GNC-01, ORN-PAY-01, LA-GNC-02, LA-TEL-05), and "sent" must be distinguishable from "confirmed" (ORN-SAFE-05). The server MUST refuse to load an operations file with an operation that has no `confirms_via` (§6.13), and MUST refuse a registration whose `commands` include one without it (`INVALID_ARGUMENT`, `MISSING_FIELD`). An actuator's `set-state` confirms through the actuator's `state` channel. The field is `optional` in the schema only so that a missing one is detectable; it is never absent in a published catalog. `DISPATCHED` is final only for raw sends and raw sequences (§5.10) [ADR-020, ADR-035].
+5. **Where commands come from.** A device's named operations come from the operations file: the server adds them to the catalog for every component that registers the device, and sends their definitions to that component (§5.6 rule 4d). An actuator's `set-state` comes from the source's own file. `default_ttl_ms` MUST be between 1 and 5000 ms (the delivery window, §5.10 rule 4a). `confirm_timeout_ms` and `confirm_settle_ms` take their defaults from §6.2 when the file doesn't set them; every `CommandInfo` the server publishes carries the values in force, never 0 for "default". Every command MUST have `confirms_via`, with `state_param` or `confirm_value` so the expected value is defined: every named operation must end confirmed or unconfirmed from board telemetry (ORN-GNC-01, ORN-PAY-01, LA-GNC-02, LA-TEL-05), and "sent" must be distinguishable from "confirmed" (ORN-SAFE-05). The server MUST refuse to load an operations file with an operation that has no `confirms_via` (§6.12), and MUST refuse a registration whose `commands` include one without it (`INVALID_ARGUMENT`, `MISSING_FIELD`). An actuator's `set-state` confirms through the actuator's `state` channel. The field is `optional` in the schema only so that a missing one is detectable; it is never absent in a published catalog. `DISPATCHED` is final only for raw sends and raw sequences (§5.10) [ADR-020, ADR-035].
 
 <!-- refs:start -->
 **References**
 
 - **Decisions:** [ADR-010](10-decisions.md#adr-010-typed-columns), [ADR-011](10-decisions.md#adr-011-string-units-from-one-list), [ADR-012](10-decisions.md#adr-012-per-value-problems-enums-start-at-zero), [ADR-016](10-decisions.md#adr-016-catalog-names), [ADR-017](10-decisions.md#adr-017-staleness-defaults), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-036](10-decisions.md#adr-036-error-set-channels-and-error-history), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
 - **Requirements:** [ORN-SW-01](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-SAFE-05](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-TEL-03](appendix-c-requirements.md#telemetry-operator), [LA-ALL-05](appendix-c-requirements.md#all-operators), [LA-ALL-09](appendix-c-requirements.md#all-operators)
-- **Related sections:** [§6.13](06-configuration.md#613-the-operations-file-operationstoml), [§7.11](07-source-runtime.md#711-catalog-builder), [§8.1.2](08-sources.md#812-reading)
+- **Related sections:** [§6.12](06-configuration.md#612-the-operations-file-operationstoml), [§7.11](07-source-runtime.md#711-catalog-builder), [§8.1.2](08-sources.md#812-reading)
 - **Tracker issues:** [#65](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/65) Telemetry Service; [#135](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/135) Naming and catalog discovery; [#172](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/172) DAQ converter
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/types.go`](/areas/apps/orion/internal/canbridge/types.go), [`areas/apps/orion/internal/component/doc.go`](/areas/apps/orion/internal/component/doc.go) (doc.go placeholder)
 <!-- refs:end -->
@@ -1963,13 +1959,13 @@ message WatchErrorsResponse {
 5. **Which keys.** `SubscribeTelemetry` and `WatchChannelStatus` take either a list of `keys` or `all = true`, which means every channel, including channels that appear later. `GetSnapshot` takes `keys`, `subsystems` (the union of both), or `all = true`. The server MUST refuse a request that selects nothing (empty lists without `all`), and `all` together with a non-empty list (`INVALID_ARGUMENT`). It MUST accept keys that don't exist yet, list them in `pending_keys` on every message until they appear, and start delivering each one when its channel appears. Unknown keys stay accepted so that every app's resume works after a server restart, before the sources have registered again [ADR-016].
 6. **History is as complete as live.** `GetHistory` MUST return the same `quality`, problems and gaps as live telemetry: every problem range that covered a returned sample, and every gap a live subscriber to that channel got, placed after the last sample before it (`HistoryGap.after_sample_unix`, absent when the gap comes before the first sample returned). In decimated history, problem ranges index buckets: a bucket is covered when any of its samples was, and its `mins` and `maxs` come only from samples no problem covers (`NaN` if there are none). A plot refilled from history then shows bad and simulated values, and holes, as live did [ADR-039].
 6a. **History size.** `max_points` is optional: absent means the server's maximum (10 000 points per channel, *proposed*, §5.18); 0 or a value above the maximum is refused (`INVALID_ARGUMENT`). Above `max_points` the server decimates [ADR-039].
-7. **What history keeps, and how it's asked for.** The server MUST trim each channel's history by **arrival time** on its own monotonic clock: it keeps every sample that arrived in the last 10 minutes, whatever its sample time. It MUST order and select history by **sample time**: `GetHistory.since_unix` is a sample time, and samples come back in sample-time order (backfill lands in its place). Replayed data keeps its original sample times (§8.5), so it stays in history for 10 minutes after it arrives; an app viewing a replay asks with `since_unix` inside the replay's time range, not "now minus 10 minutes" [ADR-039].
+7. **What history keeps, and how it's asked for.** The server MUST trim each channel's history by **arrival time** on its own monotonic clock: it keeps every sample that arrived in the last 10 minutes, whatever its sample time. It MUST order and select history by **sample time**: `GetHistory.since_unix` is a sample time, and samples come back in sample-time order (backfill lands in its place). Replayed data keeps its original sample times (§8.4), so it stays in history for 10 minutes after it arrives; an app viewing a replay asks with `since_unix` inside the replay's time range, not "now minus 10 minutes" [ADR-039].
 
 **What "stale" means:** a **channel** is stale when the server hasn't received a new live sample for longer than the channel's `stale_after_ms`. The server measures this on its own monotonic clock, from when the last live sample *arrived*, so no other computer's clock matters. The last value is kept, but marked `STALE`, until a fresh one arrives. This is separate from a **component** being `STALE` (its health reports stop for `heartbeat_stale_ms`, or its data stops for 5 s while its link is up, §5.7.2), and from an LTT source's "no signal" (no frame for 3 s).
 
 **Freshness rules:**
 
-1. **Freshness is judged by arrival, never by sample age.** Only the arrival time on the serving server counts. A sample's own time (`sample_times_unix`, `own_sample_times`) never makes a channel `LIVE` or `STALE`. Replay keeps the original sample times of a recording (§8.5); because freshness is judged by arrival, a replayed channel is `LIVE` while its samples keep arriving, exactly like a live one [ADR-014, ADR-017].
+1. **Freshness is judged by arrival, never by sample age.** Only the arrival time on the serving server counts. A sample's own time (`sample_times_unix`, `own_sample_times`) never makes a channel `LIVE` or `STALE`. Replay keeps the original sample times of a recording (§8.4); because freshness is judged by arrival, a replayed channel is `LIVE` while its samples keep arriving, exactly like a live one [ADR-014, ADR-017].
 2. **Backfill never refreshes freshness.** Samples in a batch with `backfill = true` MUST NOT count as arrivals: they never move a channel to `LIVE`, never restart its stale timer and never reset `age_ms`. They still go into history, to subscribers and to Loggers, and may change the latest value (§5.16 rule 3), which keeps its current state. Re-sent data up to 30 s old must never make a stale channel look live [ADR-048].
 3. **Latest values within an instance.** The server MUST change a channel's latest value only for a sample newer than the current one, comparing sample times only within one source instance. The first sample from a new instance always replaces the latest value, so a replay (with old sample times) or a restarted source replaces a value restored from disk or left by an earlier instance [ADR-039].
 4. **Restored values.** Latest values restored after a server restart MUST be `STALE`, with `age_ms` worked out from the wall clock and `age_approximate = true`, until a live sample arrives [ADR-039].
@@ -2799,7 +2795,7 @@ for w.Receive() && !w.Msg().Receipt.Final {
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
+- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
 - **Requirements:** [LA-ALL-05](appendix-c-requirements.md#all-operators), [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-08](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-01](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-02](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-04](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-05](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-AV-03](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers), [ORN-AV-04](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers), [LA-AV-02](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers-bench-mode), [LA-AV-03](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers-bench-mode)
 - **Related sections:** [§2.6](02-terms.md#26-commands), [§5.13](#513-errors), [§6.5](06-configuration.md#65-server), [§7.8](07-source-runtime.md#78-command-executor), [§8.1.3](08-sources.md#813-writing), [§9.3](09-clients.md#93-sending-a-command)
 - **Tracker issues:** [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service; [#148](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/148) Writing: commands and raw sends; [#149](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/149) Binder; [#150](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/150) Send safety; [#151](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/151) Writer; [#125](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/125) Parsley-go Messages() for the CAN sender
@@ -2856,7 +2852,7 @@ The list is binding: `--verify-config` and the server refuse a native source's c
 
 - **Decisions:** [ADR-013](10-decisions.md#adr-013-loss-counting-and-gaps), [ADR-015](10-decisions.md#adr-015-one-health-core-and-state-rules), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime)
 - **Requirements:** [ORN-SW-11](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§7.7](07-source-runtime.md#77-health-and-counters), [§8.1.4](08-sources.md#814-counters), [§8.2](08-sources.md#82-daq-source-orion-daq), [§8.3](08-sources.md#83-rlcs-source-orion-rlcs), [§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus)
+- **Related sections:** [§7.7](07-source-runtime.md#77-health-and-counters), [§8.1.4](08-sources.md#814-counters), [§8.2](08-sources.md#82-daq-source-orion-daq), [§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus)
 - **Tracker issues:** [#153](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/153) CAN health reporter; [#171](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/171) DAQ health reporter
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/types.go`](/areas/apps/orion/internal/canbridge/types.go), [`areas/apps/orion/internal/component/doc.go`](/areas/apps/orion/internal/component/doc.go) (doc.go placeholder)
 <!-- refs:end -->
@@ -2909,7 +2905,7 @@ Every refusal carries a typed reason as an error detail: a `SessionRefusal` for 
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-009](10-decisions.md#adr-009-one-versioned-contract-hello-first), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
+- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-009](10-decisions.md#adr-009-one-versioned-contract-hello-first), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
 - **Requirements:** [ORN-SW-02](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-SAFE-04](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [LA-AV-03](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers-bench-mode)
 - **Related sections:** [§5.2](#52-connecting), [§5.8](#58-telemetry), [§5.10](#510-commands-arming-and-raw-can)
 - **Tracker issues:** [#59](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/59) API & Protocol Specifications; [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service
@@ -3307,7 +3303,7 @@ Orion has two legs. Each names its sender, how the receiver says what it has, an
 
 - **Decisions:** [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-020](10-decisions.md#adr-020-commands), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-039](10-decisions.md#adr-039-recent-history-and-persisted-latest-values), [ADR-040](10-decisions.md#adr-040-diagnostic-logs-shipped-to-the-server), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
 - **Requirements:** [ORN-DAQ-01](appendix-c-requirements.md#daq-operator), [ORN-SW-10](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-SAFE-01](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [LA-TEL-06](appendix-c-requirements.md#telemetry-operator-1)
-- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§3.10](03-design-doc.md#310-delivery-reconnects-and-restarts), [§4.7](04-walkthrough.md#47-mission-control-loses-the-pad), [§5.8](#58-telemetry), [§5.9](#59-recording), [§5.14](#514-events), [§5.15](#515-logs), [§9.2](09-clients.md#92-reading-telemetry), [§9.2a](09-clients.md#92a-the-can-log-view-and-the-log-view), [§9.4](09-clients.md#94-logger-orion-logger)
+- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§3.10](03-design-doc.md#310-delivery-reconnects-and-restarts), [§4.6](04-walkthrough.md#46-mission-control-loses-the-pad), [§5.8](#58-telemetry), [§5.9](#59-recording), [§5.14](#514-events), [§5.15](#515-logs), [§9.2](09-clients.md#92-reading-telemetry), [§9.2a](09-clients.md#92a-the-can-log-view-and-the-log-view), [§9.4](09-clients.md#94-logger-orion-logger)
 - **Tracker issues:** [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender; [#176](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/176) Server acks and backfill routing; [#65](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/65) Telemetry Service; [#71](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/71) Logging Service & Format
 - **Code (universe):** [`areas/apps/orion/internal/delivery/doc.go`](/areas/apps/orion/internal/delivery/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/server/doc.go`](/areas/apps/orion/internal/server/doc.go) (doc.go placeholder)
 <!-- refs:end -->
@@ -3331,7 +3327,7 @@ Any one process can restart, or any one link can drop, without the data becoming
 | What restarts or drops | What happens | What's lost |
 | --- | --- | --- |
 | **A source process** | New `instance_id`, so the server knows it's a restart, not a reconnect. Its catalog is sent again in `Register`. | Data read before the restart and not yet acknowledged: a `RESYNC` gap with no count for the component (amount unknown). CAN frames are still in the source's `.canlog`. Its unfinished commands end with reason `SOURCE_RESTARTED`. |
-| **A source's link to the server** (server down, pad link drop) | An acked source (DAQ, CAN) keeps reading and keeps every unacknowledged batch for the 30 s window. RLCS, the fake source and the Omnibus adapter send live data only, and count what they read while disconnected. On reconnect, `Hello`, then `Register` with the same `instance_id`; the server answers `resume_after` (CAN: also `raw_resume_after`), and the source re-sends what's after it (CAN: batches, raw frames and command write results). | Acked sources: nothing for outages up to 30 s; older data is reported as an `OUTAGE` gap. Sources that aren't acked: what they read during the outage, reported in `lost` on their first batch after re-registering (an `OUTAGE` gap with a count). |
+| **A source's link to the server** (server down, pad link drop) | An acked source (DAQ, CAN) keeps reading and keeps every unacknowledged batch for the 30 s window. The fake source and the Omnibus adapter send live data only, and count what they read while disconnected. On reconnect, `Hello`, then `Register` with the same `instance_id`; the server answers `resume_after` (CAN: also `raw_resume_after`), and the source re-sends what's after it (CAN: batches, raw frames and command write results). | Acked sources: nothing for outages up to 30 s; older data is reported as an `OUTAGE` gap. Sources that aren't acked: what they read during the outage, reported in `lost` on their first batch after re-registering (an `OUTAGE` gap with a count). |
 | **The server** | New `boot_id`. Sources re-register and re-send their windows; the command journal, event journal, latest values and stored logs survive on disk, and the zero offsets and board-error history are rebuilt from the journal. The operations session continues: `event_seq` and log `seq` carry on from the last stored item. | Unfinished commands end `UNKNOWN` or `UNCONFIRMED` (`SERVER_RESTARTED`); every arm ends. Nothing is re-sent toward the hardware. |
 | **A client or Logger** | It re-subscribes with its own last position. The server re-sends from its 30 s window, then continues live. | Beyond 30 s: telemetry restarts from a snapshot, recordings get a `RESYNC` gap, the raw CAN view restarts from now and marks the hole. |
 | **Commands, in every case** | Never re-sent and never backfilled. A repeated `request_id` never runs twice, even across a server restart. | — |
@@ -3341,7 +3337,7 @@ Any one process can restart, or any one link can drop, without the data becoming
 
 - **Decisions:** [ADR-009](10-decisions.md#adr-009-one-versioned-contract-hello-first), [ADR-013](10-decisions.md#adr-013-loss-counting-and-gaps), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-020](10-decisions.md#adr-020-commands), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-039](10-decisions.md#adr-039-recent-history-and-persisted-latest-values), [ADR-040](10-decisions.md#adr-040-diagnostic-logs-shipped-to-the-server), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
 - **Requirements:** [ORN-SAFE-03](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SW-03](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-SW-10](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-DAQ-05](appendix-c-requirements.md#daq-operator)
-- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§3.10](03-design-doc.md#310-delivery-reconnects-and-restarts), [§4.8](04-walkthrough.md#48-the-server-restarts), [§5.5.4](#554-gap), [§5.6](#56-components-api), [§5.16](#516-backfill), [§6.16](06-configuration.md#616-deployment-and-supervision), [§9.5](09-clients.md#95-launch-app-backend)
+- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§3.10](03-design-doc.md#310-delivery-reconnects-and-restarts), [§4.7](04-walkthrough.md#47-the-server-restarts), [§5.5.4](#554-gap), [§5.6](#56-components-api), [§5.16](#516-backfill), [§6.15](06-configuration.md#615-deployment-and-supervision), [§9.5](09-clients.md#95-launch-app-backend)
 - **Tracker issues:** [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender; [#176](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/176) Server acks and backfill routing; [#65](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/65) Telemetry Service; [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service
 - **Code (universe):** [`areas/apps/orion/internal/delivery/doc.go`](/areas/apps/orion/internal/delivery/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/server/doc.go`](/areas/apps/orion/internal/server/doc.go) (doc.go placeholder)
 <!-- refs:end -->
@@ -3380,15 +3376,15 @@ Every fixed value the wire contract and the processes behind it rely on, in one 
 | Exit codes | 0 clean shutdown; 1 runtime failure (a panic included); 78 config error. Every exit except 78 is restarted | [§5.2](#52-connecting) rule 2b; [§5.17](#517-restarts) rule 8 |
 | Hardware-reconnect backoff | 1, 2, 4, 8, then every 10 s; back to the first step only after the link has stayed up for 10 s | [§7.9](07-source-runtime.md#79-backoff-and-link-state) |
 | LJM stream receive timeout | max(1000 ms, 10 batch periods), written to `LJM_STREAM_RECEIVE_TIMEOUT_MS` before the stream starts | [§8.2](08-sources.md#82-daq-source-orion-daq) |
-| CAN and RLCS serial read timeout | 100 ms per read (*proposed*), so a hung port never blocks the read loop | [§8.1](08-sources.md#81-can-source-orion-can) rule 1b; [§8.3](08-sources.md#83-rlcs-source-orion-rlcs) rule 7 |
-| Replay silence skip | a silence longer than 5 s in a recording is skipped, not waited out (*proposed*) | [§8.5](08-sources.md#85-replay-orion-replay) rule 3 |
+| CAN serial read timeout | 100 ms per read (*proposed*), so a hung port never blocks the read loop | [§8.1](08-sources.md#81-can-source-orion-can) rule 1b |
+| Replay silence skip | a silence longer than 5 s in a recording is skipped, not waited out (*proposed*) | [§8.4](08-sources.md#84-replay-orion-replay) rule 3 |
 | CAN line-length cap | 256 bytes per USB debug line (*proposed*); a longer line is rejected and kept in the `.canlog` as a framing error | [§8.1.2](08-sources.md#812-reading) |
-| Omnibus adapter `DOWN` | 5 s with no message on any mirrored channel (`OMNIBUS_UNREACHABLE`) | [§8.6.2](08-sources.md#862-rules) |
+| Omnibus adapter `DOWN` | 5 s with no message on any mirrored channel (`OMNIBUS_UNREACHABLE`) | [§8.5.2](08-sources.md#852-rules) |
 
 <!-- refs:start -->
 **References**
 
 - **Decisions:** [ADR-020](10-decisions.md#adr-020-commands), [ADR-023](10-decisions.md#adr-023-transport-and-the-benchmark-gate), [ADR-028](10-decisions.md#adr-028-lifecycle-and-diagnostic-logs), [ADR-041](10-decisions.md#adr-041-pad-link-priority), [ADR-046](10-decisions.md#adr-046-numbers-proposed-by-the-requirements-draft-are-adopted)
 - **Requirements:** [ORN-SAFE-02](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SW-03](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§6.2](06-configuration.md#62-rules-for-every-file), [§7.9](07-source-runtime.md#79-backoff-and-link-state), [§8.1.2](08-sources.md#812-reading), [§8.2](08-sources.md#82-daq-source-orion-daq), [§8.6.2](08-sources.md#862-rules)
+- **Related sections:** [§6.2](06-configuration.md#62-rules-for-every-file), [§7.9](07-source-runtime.md#79-backoff-and-link-state), [§8.1.2](08-sources.md#812-reading), [§8.2](08-sources.md#82-daq-source-orion-daq), [§8.5.2](08-sources.md#852-rules)
 <!-- refs:end -->

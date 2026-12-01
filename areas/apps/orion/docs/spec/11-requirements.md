@@ -17,6 +17,7 @@ This chapter traces every requirement in the **Orion and Launch App requirements
 | **Conflict** | Contradicts a decision; on the agenda (OQ-n) |
 | **App** | A Launch App screen or behaviour; Orion only supplies the data or calls |
 | **Gap** | Not covered yet |
+| **Not in v1.0** | Deliberately left out of v1.0 (Deferred, §12.3); may be added in a later version |
 
 ## 11.1 Orion requirements
 
@@ -24,7 +25,7 @@ This chapter traces every requirement in the **Orion and Launch App requirements
 | --- | --- | --- |
 | ORN-SAFE-01 | Met | No automatic retry; replay never sends; commands only from requests; no switch → CAN path in Orion (ADR-006, ADR-019, ADR-020) |
 | ORN-SAFE-02 | Met | `ttl_ms` (default 5 s, capped at 5 s, the requirement's window); never written after the deadline; `EXPIRED`; a source that loses its server link fails its queued commands unwritten (ADR-020) |
-| ORN-SAFE-03 | Met | Orion holds no hardware state and carries no RLCS resend path (ADR-006). A server restart ends unfinished commands (`UNKNOWN` if no write result yet, `UNCONFIRMED` if written), and sources fail their queued commands unwritten when the link drops, so nothing is sent after a restart. Cold-flow kill test to add |
+| ORN-SAFE-03 | Met | Orion holds no hardware state and has no path to RLCS (ADR-006). A server restart ends unfinished commands (`UNKNOWN` if no write result yet, `UNCONFIRMED` if written), and sources fail their queued commands unwritten when the link drops, so nothing is sent after a restart. Cold-flow kill test to add |
 | ORN-SAFE-04 | Met | Device plus route (`via`) is the exact target; ambiguous targets fail with `INVALID_ARGUMENT` and unknown ones with `NOT_FOUND`, before anything is sent (ADR-020, ADR-021) |
 | ORN-SAFE-05 | Met | Named operations with confirmation rules, e.g. `disarm` confirmed by `alt-arm-status` (ADR-035). States `DISPATCHED` (sent), `CONFIRMED`, and `UNCONFIRMED` on timeout, distinct from `UNKNOWN` (may have been sent) (ADR-020) |
 | ORN-SAFE-06 | Met | Refused in ops by the server and by the CAN source; `--verify-config` rejects such configs (ADR-006). Ground commands for QD301 and ignition are auto-sequencing: outside software's scope |
@@ -43,7 +44,7 @@ This chapter traces every requirement in the **Orion and Launch App requirements
 | ORN-DAQ-06 | Met | Loggers always record; markers via `PostEvent` (ADR-037) |
 | ORN-DAQ-07 | Met elsewhere | Data Studio (ADR-045). Suggest moving the row to Data Studio |
 | ORN-DAQ-08 | Met | DAQms is served from the EGSE PC and reads the server over the pad Wi-Fi |
-| ORN-RLCS-01 | Met | Read-only RLCS source with every key of the parsed packet, heater batteries and Omnibus's derived values included; the error code as a number until its table exists (§8.3) |
+| ORN-RLCS-01 | Not in v1.0 | Deferred: Orion v1.0 has no RLCS source, so RLCS state isn't shown or recorded through Orion. Reading RLCS may be added in a later version if it's needed, since RLCS may have changed a lot by then (ADR-006, §12.3) |
 | ORN-GNC-01 | Met | Named operations (ADR-035) |
 | ORN-GNC-02 | Met | Numbers are doubles; integer counts are exact |
 | ORN-GNC-03 | Met | Error-set channels with first/last-seen history (ADR-036) |
@@ -61,8 +62,8 @@ This chapter traces every requirement in the **Orion and Launch App requirements
 | ORN-SW-04 | Met | `NodeStatus` per host, server disk, `orion-ctl status` (ADR-043) |
 | ORN-SW-05 | Partly | An operator start guide is planned in the deployment issue; the 15 min target is to be agreed |
 | ORN-SW-06 | Met | Releases kept on the EGSE PC, offline bundle, `orion-ctl rollback` (ADR-043) |
-| ORN-SW-07 | Met | The Omnibus adapter mirrors Omnibus while Omnibus owns the hardware unchanged (ADR-044, §8.6) |
-| ORN-SW-08 | Met | Mocks for DAQ, CAN, LTT and RLCS, with faults (ADR-027) |
+| ORN-SW-07 | Met | The Omnibus adapter mirrors Omnibus while Omnibus owns the hardware unchanged (ADR-044, §8.5) |
+| ORN-SW-08 | Partly | Mocks for DAQ, CAN and LTT, with faults (ADR-027). An RLCS mock is not in v1.0, since Orion has no RLCS source (§12.3) |
 | ORN-SW-09 | Met | Branch coverage: 85% overall, 100% on command encoding and routing, measured in CI with a branch-coverage tool such as `gobco`; statement coverage is only a quick indicator (ADR-033) |
 | ORN-SW-10 | Met (to verify) | Zero drops at full load: 1 Mbps CAN plus DAQ for 60 min in the benchmark gate (ADR-023). DAQ and CAN both use acked delivery with a 30 s backfill (ADR-018), so outages up to 30 s lose nothing |
 | ORN-SW-11 | Met | Logs shipped to the server, numbered per process and re-sent after a reconnect; `WatchLogs`/`QueryLogs`; each process keeps its local log for the session (ADR-040) |
@@ -77,7 +78,7 @@ This chapter traces every requirement in the **Orion and Launch App requirements
 | --- | --- | --- |
 | LA-ALL-01, 02, 05, 07 | App | — |
 | LA-ALL-03 | Met | `ChannelState`; unconfigured default 2 s (ADR-017) |
-| LA-ALL-04 | Met | Per-link component status; the backend's own server connection shown as the pad link's state (§9.5); an app marks every value from a server not live when the connection is down or silent for 3 s, and keepalive drops a dead connection within 3 s (§5.18) |
+| LA-ALL-04 | Partly | Per-link component status; the backend's own server connection shown as the pad link's state (§9.5); an app marks every value from a server not live when the connection is down or silent for 3 s, and keepalive drops a dead connection within 3 s (§5.18). "DAQ receiving" is the DAQ source's component status; "RLCS receiving" is not in v1.0, since Orion has no RLCS source (§12.3) |
 | LA-ALL-06 | Met | `WatchEvents`, filterable by subsystem (ADR-037) |
 | LA-ALL-08 | Met | Electron plus the bundled Go backend on every OS (ADR-007, ADR-029) |
 | LA-ALL-09 | Met | Units in the catalog; the path is the component ID |
@@ -117,10 +118,11 @@ The specification now follows the requirements wherever they conflicted. The rul
 **Questions back to the author:**
 
 1. **ORN-SAFE-07:** answered at the meeting: RLCS does share the pad network link, so the cap and the acceptance test are required.
-2. **ORN-TIME-02:** the team keeps 2 ms as proposed and will set the target from offsets measured at the first integration test (Windows laptops on Wi-Fi may not reach 2 ms).
-3. **ORN-SW-10:** confirm the USB debug board can deliver a fully loaded 1 Mbps bus to the computer.
-4. **ORN-DAQ-07, ORN-AV-05, ORN-AV-06:** suggest moving these under Data Studio, which owns them (ADR-045).
-5. **ORN-DAQ-03's "display ≥ 40 Hz":** this is a Launch App requirement.
+2. **ORN-RLCS-01, and the RLCS parts of ORN-SW-08 and LA-ALL-04:** RLCS doesn't go through Orion in v1.0, so these are not in v1.0. Suggest marking them for a later version; they come back if RLCS ever needs to connect to Orion.
+3. **ORN-TIME-02:** the team keeps 2 ms as proposed and will set the target from offsets measured at the first integration test (Windows laptops on Wi-Fi may not reach 2 ms).
+4. **ORN-SW-10:** confirm the USB debug board can deliver a fully loaded 1 Mbps bus to the computer.
+5. **ORN-DAQ-07, ORN-AV-05, ORN-AV-06:** suggest moving these under Data Studio, which owns them (ADR-045).
+6. **ORN-DAQ-03's "display ≥ 40 Hz":** this is a Launch App requirement.
 
 **Suggested additions:**
 

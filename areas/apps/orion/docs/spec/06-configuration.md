@@ -19,8 +19,8 @@ orion --version                            print the build version and the API v
 orion --help                               print the usage on stdout and exit 0 (short form: -h)
 ```
 
-- **Roles:** `server`, `daq`, `can`, `rlcs`, `fake`, `logger`, `replay`, and `omnibus` (the migration adapter) [ADR-044].
-- **Exit codes:** every role MUST exit with one of these three codes ([§5.18](05-wire-contract.md#518-fixed-values)) [ADR-028]. A supervisor (systemd or the Launch App backend, §6.16) MUST restart every exit except `78`.
+- **Roles:** `server`, `daq`, `can`, `fake`, `logger`, `replay`, and `omnibus` (the migration adapter) [ADR-044].
+- **Exit codes:** every role MUST exit with one of these three codes ([§5.18](05-wire-contract.md#518-fixed-values)) [ADR-028]. A supervisor (systemd or the Launch App backend, §6.15) MUST restart every exit except `78`.
 
     | Code | Meaning | Restarted by the supervisor? |
     | --- | --- | --- |
@@ -62,12 +62,12 @@ usage:                            # the usage, on stderr           (exit 78)
 - **Unknown keys are errors,** reported with their path (`source.channel[1].wiring`) and the allowed choices.
 - **Every issue is reported,** not just the first. Warnings don't fail the check.
 - **IDs** (component, device, channel, station, operation, subsystem and Logger IDs) MUST match `^[a-z0-9]+(-[a-z0-9]+)*$` and be at most 63 characters. `--verify-config` checks every ID in the file, and the server checks every ID it receives [ADR-016].
-- **`kebab()`**, wherever this specification turns a name into an ID (Omnibus labels, Omnibus hosts, RLCS fields): lowercase it, turn every run of other characters into one `-`, and trim leading and trailing `-`. For example `kebab("[OPT-301] Ox Tank")` is `opt-301-ox-tank`.
+- **`kebab()`**, wherever this specification turns a name into an ID (Omnibus labels and Omnibus hosts): lowercase it, turn every run of other characters into one `-`, and trim leading and trailing `-`. For example `kebab("[OPT-301] Ox Tank")` is `opt-301-ox-tank`.
 - **Paths:** a leading `~` expands to the home directory of the user the process runs as. A relative path is relative to the directory of the config file that contains it, not to the working directory. This applies to every path key (`journal_dir`, `log_dir`, `state_file`, `operations`, `[logger] dir`, `[replay] input`, `[replay] can_config`).
 - **Directories a role writes** (`journal_dir`, `log_dir`, the directory of `state_file`, `[logger] dir`, a CAN source's `log_dir`) MUST exist and be writable by the process user; `--verify-config` checks it, without writing anything else.
 - **Defaults** are applied as a separate step before checking. A zero value is not the same as a missing one. Every default is in the table below; a key that isn't in it has no default, so it's either required or optional with the effect its section states.
 - **Source files** have an `[orion]` table with `server` and `mode`. With `--console`, only `server` MAY be left out; `mode` is still required, so the ops checks still apply (§5.4).
-- **Source files name their role** in `[source]`: `type = "<role>"` (`can`, `daq`, `rlcs` or `fake`). It's required. `--verify-config` checks it against the subcommand **first**. If it's missing or names another role, the check stops with that one error and reports nothing else, so a file given to the wrong role isn't checked against the wrong rules. "Missing" includes a file with no `[source]` table at all: it gets only `source.type: missing`. This is the one exception to "every issue is reported". A value that isn't a source role at all (not `can`, `daq`, `rlcs` or `fake`, for example `foo` or `server`) gets its own message, which names the source roles and doesn't suggest running another role: `source.type is "foo", which isn't a source role (can, daq, rlcs, fake); set type = "can"`. `type` is only a cross-check: the role still comes from the subcommand, and `source_type` still comes from the port scheme (§6.3).
+- **Source files name their role** in `[source]`: `type = "<role>"` (`can`, `daq` or `fake`). It's required. `--verify-config` checks it against the subcommand **first**. If it's missing or names another role, the check stops with that one error and reports nothing else, so a file given to the wrong role isn't checked against the wrong rules. "Missing" includes a file with no `[source]` table at all: it gets only `source.type: missing`. This is the one exception to "every issue is reported". A value that isn't a source role at all (not `can`, `daq` or `fake`, for example `foo` or `server`) gets its own message, which names the source roles and doesn't suggest running another role: `source.type is "foo", which isn't a source role (can, daq, fake); set type = "can"`. `type` is only a cross-check: the role still comes from the subcommand, and `source_type` still comes from the port scheme (§6.3).
 
 *Example (illustrative): the `type` check*
 
@@ -79,7 +79,7 @@ error: source.type is "daq", but this is orion can; run orion daq, or set type =
 $ orion can no-type.toml -t
 error: source.type: missing; set type = "can"                                              (exit 78)
 $ orion can typo.toml -t
-error: source.type is "foo", which isn't a source role (can, daq, rlcs, fake); set type = "can"   (exit 78)
+error: source.type is "foo", which isn't a source role (can, daq, fake); set type = "can"   (exit 78)
 ```
 
 **Defaults.** The defaults step MUST apply exactly these values to a key that's missing. A key marked *Considering* keeps the status of its name (C-4); the value is the one this specification already gives. A value marked *proposed* is used until its owners agree a measured one. Values that no file can change (timeouts, caps, exit codes, the DSCP marking) are in [§5.18](05-wire-contract.md#518-fixed-values), not here.
@@ -102,8 +102,7 @@ error: source.type is "foo", which isn't a source role (can, daq, rlcs, fake); s
 | DAQ | `[[source.channel]] stale_after_ms` | `max(3 batch periods, 250 ms)` (§7.11) [ADR-017] |
 | DAQ (mock) | `[source.mock] actual_rate_hz` | Unset: the configured `rate_hz` |
 | DAQ (mock) | `[source.mock] seed` | Unset: a new random seed at each start, so runs differ (as for the fake source) |
-| DAQ (mock) | `[source.channel.mock_signal]` | The scenario's signal for that channel; a channel the scenario doesn't name holds 0, with no noise (§6.12) |
-| RLCS | `baud` | 115200 |
+| DAQ (mock) | `[source.channel.mock_signal]` | The scenario's signal for that channel; a channel the scenario doesn't name holds 0, with no noise (§6.11) |
 | Logger | `min_disk_free_mb` | 1024 |
 | Replay | `speed` | 1.0 (*Considering*) |
 | Omnibus adapter | `sub_port`, `pub_port` | 5076, 5075 (*Considering*) |
@@ -114,7 +113,7 @@ error: source.type is "foo", which isn't a source role (can, daq, rlcs, fake); s
 | Operations file | `confirm_settle_ms` | 200 [ADR-020] |
 | Operations file | `confirm_timeout_ms` | 2000 (*proposed*) [ADR-020] |
 
-Keys with no default: `command_operators` (required in every server file, §6.5), `[logger] components` (required in every Logger file, §6.10) and `safe_state` (required on every actuator with `command = true`, §6.6).
+Keys with no default: `command_operators` (required in every server file, §6.5), `[logger] components` (required in every Logger file, §6.9) and `safe_state` (required on every actuator with `command = true`, §6.6).
 
 <!-- refs:start -->
 **References**
@@ -131,28 +130,28 @@ Keys with no default: `command_operators` (required in every server file, §6.5)
 
 | Scheme | Meaning | `source_type` |
 |---|---|---|
-| `usb:<VID>:<PID>:<serial>`, `/dev/...`, `COM4` | A real serial device | `CAN` / `RLCS` |
+| `usb:<VID>:<PID>:<serial>`, `/dev/...`, `COM4` | A real serial device | `CAN` |
 | `labjack:<model>:<transport>:<identifier>` | A real LabJack (`ANY:ANY` = the first T7 found; allowed, with a warning in an ops file, §6.7) | `DAQ` |
 | `mock:<scenario>` | An in-process mock playing a declared scenario | `MOCK` (data `SIMULATED`; refused in ops) |
 | `auto` | Pick the only USB-serial device plugged in | test mode only |
 
 A bare `COMn` in an ops file is a warning, because Windows renumbers COM ports; use `usb:` instead.
 
-`file:<path>` is not a source port. It's only `orion replay`'s input (`[replay] input`, §6.11), and replay registers as `REPLAY` because of its role, not a port. Every source check refuses it: `source.port: file: is for orion replay` [ADR-019].
+`file:<path>` is not a source port. It's only `orion replay`'s input (`[replay] input`, §6.10), and replay registers as `REPLAY` because of its role, not a port. Every source check refuses it: `source.port: file: is for orion replay` [ADR-019].
 
 <!-- refs:start -->
 **References**
 
 - **Decisions:** [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-027](10-decisions.md#adr-027-mocks), [ADR-031](10-decisions.md#adr-031-daq-specifics)
 - **Requirements:** [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-LOG-02](appendix-c-requirements.md#anyone-reviewing-a-test-event-history)
-- **Related sections:** [§5.4](05-wire-contract.md#54-shared-types), [§6.12](#612-mock-scenarios-any-mock-source), [§8.5](08-sources.md#85-replay-orion-replay)
+- **Related sections:** [§5.4](05-wire-contract.md#54-shared-types), [§6.11](#611-mock-scenarios-any-mock-source), [§8.4](08-sources.md#84-replay-orion-replay)
 - **Tracker issues:** [#133](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/133) Link interface and serial link; [#147](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/147) mock: label; [#141](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/141) file: link replay; [#92](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/92) DAQ config
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/internal/canbridge/config_test.go`](/areas/apps/orion/internal/canbridge/config_test.go)
 <!-- refs:end -->
 
 ## 6.4 `[orion]` (every source, the Omnibus adapter, the Logger and replay)
 
-**How it works:** Every source, the Omnibus adapter, the Logger and replay have this table: where the server is, which mode they expect (it must match the server's), and, for the acked sources (DAQ and CAN), how long to keep unacknowledged data (`backfill_window_s`: positive, default 30). In any other role's file (RLCS, fake, Omnibus adapter, Logger, replay) `backfill_window_s` is an error: `orion.backfill_window_s: only for acked sources (daq, can)`. The Omnibus adapter has no backfill for any component, whatever its kind ([§8.6.2](08-sources.md#862-rules) rule 4).
+**How it works:** Every source, the Omnibus adapter, the Logger and replay have this table: where the server is, which mode they expect (it must match the server's), and, for the acked sources (DAQ and CAN), how long to keep unacknowledged data (`backfill_window_s`: positive, default 30). In any other role's file (fake, Omnibus adapter, Logger, replay) `backfill_window_s` is an error: `orion.backfill_window_s: only for acked sources (daq, can)`. The Omnibus adapter has no backfill for any component, whatever its kind ([§8.5.2](08-sources.md#852-rules) rule 4).
 
 ```toml
 [orion]
@@ -173,7 +172,7 @@ backfill_window_s = 30              # acked delivery (DAQ and CAN)
 
 - **Decisions:** [ADR-009](10-decisions.md#adr-009-one-versioned-contract-hello-first), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-025](10-decisions.md#adr-025-configuration)
 - **Requirements:** [ORN-DAQ-01](appendix-c-requirements.md#daq-operator), [ORN-SW-10](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§5.2](05-wire-contract.md#52-connecting), [§5.6](05-wire-contract.md#56-components-api), [§5.16](05-wire-contract.md#516-backfill), [§6.15](#615-typed-config-per-role), [§7.6](07-source-runtime.md#76-delivery), [OQ-28](12-open-questions.md)
+- **Related sections:** [§5.2](05-wire-contract.md#52-connecting), [§5.6](05-wire-contract.md#56-components-api), [§5.16](05-wire-contract.md#516-backfill), [§6.14](#614-typed-config-per-role), [§7.6](07-source-runtime.md#76-delivery), [OQ-28](12-open-questions.md)
 - **Tracker issues:** [#174](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/174) Config loader; [#92](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/92) DAQ config; [#132](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/132) CAN config (closed)
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/internal/canbridge/config_test.go`](/areas/apps/orion/internal/canbridge/config_test.go)
 <!-- refs:end -->
@@ -192,7 +191,7 @@ listen = "0.0.0.0:7400"
 heartbeat_stale_ms = 5000                      # component STALE after this long with no health report
 max_arm_ms = 120000
 command_operators = ["mc-laptop-2-main", "mc-laptop-3-tel"]   # required in every server file; exact station IDs, or ["*"]
-expect = ["can-injector", "can-upper", "daq-main", "can-ltt-1", "can-ltt-2", "rlcs"]
+expect = ["can-injector", "can-upper", "daq-main", "can-ltt-1", "can-ltt-2"]
 recording_retention_s = 30                     # backfill window for resuming Loggers (§5.16)
 journal_dir = "/var/lib/orion/journal"         # command journal + event journal (shared writer)
 log_dir = "/var/lib/orion/logs"                # shipped diagnostic logs, kept for the operations session
@@ -218,14 +217,14 @@ subscriber_cap_kbps = 4000                     # per subscriber across the pad l
 - `history_s`, if set, is at least 600: a smaller value is an error, because a plot opened mid-test must reach back 10 minutes [ADR-039];
 - `journal_dir`, `log_dir` and the directory of `state_file` exist and are writable (§6.2);
 - there's no `[server.pad_link] dscp` key (an unknown key, §6.2);
-- the operations file parses and passes its checks (§6.13); in particular, in ops it offers no operation that sends `ACTUATOR_CMD` for `OX_INJECTOR_VALVE`, `FUEL_INJECTOR_VALVE` or `IGNITION`.
+- the operations file parses and passes its checks (§6.12); in particular, in ops it offers no operation that sends `ACTUATOR_CMD` for `OX_INJECTOR_VALVE`, `FUEL_INJECTOR_VALVE` or `IGNITION`.
 
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-015](10-decisions.md#adr-015-one-health-core-and-state-rules), [ADR-020](10-decisions.md#adr-020-commands), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-039](10-decisions.md#adr-039-recent-history-and-persisted-latest-values), [ADR-040](10-decisions.md#adr-040-diagnostic-logs-shipped-to-the-server), [ADR-041](10-decisions.md#adr-041-pad-link-priority), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
+- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-015](10-decisions.md#adr-015-one-health-core-and-state-rules), [ADR-020](10-decisions.md#adr-020-commands), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-039](10-decisions.md#adr-039-recent-history-and-persisted-latest-values), [ADR-040](10-decisions.md#adr-040-diagnostic-logs-shipped-to-the-server), [ADR-041](10-decisions.md#adr-041-pad-link-priority), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
 - **Requirements:** [ORN-SAFE-07](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SW-11](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer), [ORN-TEL-05](appendix-c-requirements.md#telemetry-operator), [ORN-LOG-01](appendix-c-requirements.md#anyone-reviewing-a-test-event-history), [LA-DAQ-01](appendix-c-requirements.md#daq-operator-and-chief-propulsion-engineer)
-- **Related sections:** [§5.7.2](05-wire-contract.md#572-component-state), [§5.9](05-wire-contract.md#59-recording), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§5.14](05-wire-contract.md#514-events), [§5.15](05-wire-contract.md#515-logs), [§6.13](#613-the-operations-file-operationstoml), [C-4](12-open-questions.md), [C-8](12-open-questions.md)
+- **Related sections:** [§5.7.2](05-wire-contract.md#572-component-state), [§5.9](05-wire-contract.md#59-recording), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§5.14](05-wire-contract.md#514-events), [§5.15](05-wire-contract.md#515-logs), [§6.12](#612-the-operations-file-operationstoml), [C-4](12-open-questions.md), [C-8](12-open-questions.md)
 - **Tracker issues:** [#65](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/65) Telemetry Service; [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service; [#62](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/62) Deployment
 - **Code (universe):** [`areas/apps/orion/internal/server/doc.go`](/areas/apps/orion/internal/server/doc.go) (doc.go placeholder), [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go) (role stub)
 <!-- refs:end -->
@@ -273,7 +272,7 @@ confirm_settle_ms = 200             # default 200; always set per actuator from 
 # confirm_timeout_ms = 2000         # optional; default 2000 (proposed)
 ```
 
-Named operations (for example arming and disarming the altimeters) come from the shared operations file, which only the server loads. The server sends each CAN source the definitions for its devices when it registers, and the source checks them against its RocketCAN definitions ([§7.6](07-source-runtime.md#76-delivery) rule 6, §6.13). A CAN file has no operations key.
+Named operations (for example arming and disarming the altimeters) come from the shared operations file, which only the server loads. The server sends each CAN source the definitions for its devices when it registers, and the source checks them against its RocketCAN definitions ([§7.6](07-source-runtime.md#76-delivery) rule 6, §6.12). A CAN file has no operations key.
 
 **LTT ground station (Mission Control laptop):**
 
@@ -336,8 +335,8 @@ log_dir = "~/OrionLogs/canlog"      # raw log (.canlog); required for every CAN 
 - `backfill_window_s` is positive (default 30);
 - a `mock:` or `auto` port is refused in ops;
 - a bare `COMn` port in ops is a warning (§6.3);
-- `[[source.mock_fault]]` only with a `mock:` port, each with `for_s` present or absent as its kind requires (§6.12);
-- in ops, no actuator with `command = true` may be `OX_INJECTOR_VALVE`, `FUEL_INJECTOR_VALVE` or `IGNITION` (operations are checked with the server's file, §6.13, and again by the source when it receives them at registration);
+- `[[source.mock_fault]]` only with a `mock:` port, each with `for_s` present or absent as its kind requires (§6.11);
+- in ops, no actuator with `command = true` may be `OX_INJECTOR_VALVE`, `FUEL_INJECTOR_VALVE` or `IGNITION` (operations are checked with the server's file, §6.12, and again by the source when it receives them at registration);
 - `command = true` requires `critical` and `safe_state`; `confirm_settle_ms` (default 200 ms) and `confirm_timeout_ms` (default 2000 ms, *proposed*) are optional and can always be set per actuator;
 - **staleness:** `default_stale_after_ms` and every `[source.stale_after_ms]` value MUST be at least 100 ms. Override keys name channels the source only discovers at run time, so `--verify-config` can't check them: a key that matches no channel within 10 minutes of the source starting gives a warning in the diagnostic log ([§8.1.2](08-sources.md#812-reading));
 - `rocketcan` must be a real `actuator_id`, `boards` real board/instance pairs, and `safe_state` in `actuator_state`;
@@ -347,9 +346,9 @@ log_dir = "~/OrionLogs/canlog"      # raw log (.canlog); required for every CAN 
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-017](10-decisions.md#adr-017-staleness-defaults), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
+- **Decisions:** [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-017](10-decisions.md#adr-017-staleness-defaults), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
 - **Requirements:** [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-AV-02](appendix-c-requirements.md#electrical-avionics-and-firmware-engineers), [ORN-TEL-01](appendix-c-requirements.md#telemetry-operator), [ORN-SAFE-04](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder)
-- **Related sections:** [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§6.12](#612-mock-scenarios-any-mock-source), [§8.1](08-sources.md#81-can-source-orion-can), [§8.1.1](08-sources.md#811-connections), [§8.1.2](08-sources.md#812-reading)
+- **Related sections:** [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§6.11](#611-mock-scenarios-any-mock-source), [§8.1](08-sources.md#81-can-source-orion-can), [§8.1.1](08-sources.md#811-connections), [§8.1.2](08-sources.md#812-reading)
 - **Tracker issues:** [#132](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/132) CAN config (closed); [#135](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/135) Naming and catalog; [#149](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/149) Binder; [#131](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/131) Bench bridge
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/internal/canbridge/config_test.go`](/areas/apps/orion/internal/canbridge/config_test.go), [`areas/apps/orion/internal/config/config.go`](/areas/apps/orion/internal/config/config.go), [`areas/apps/orion/configs/bench.toml`](/areas/apps/orion/configs/bench.toml)
 <!-- refs:end -->
@@ -454,7 +453,7 @@ mode = "test"
 [source]
 type = "daq"
 id = "mock-daq"
-port = "mock:cold-flow"             # refused in ops; mock signals and faults in §6.12
+port = "mock:cold-flow"             # refused in ops; mock signals and faults in §6.11
 device = "labjack-t7"
 rate_hz = 1000
 batch_size = 25
@@ -490,12 +489,12 @@ batch_size = 25
 - **calibration:** `type` is `linear` or `thermistor`. Every field for that type is present (zero allowed) and finite, and no field from the other type is present. `linear` needs a `unit` from the unit list (§5.11); `thermistor` needs every parameter > 0;
 - **range:** if set, `min < max`;
 - **staleness:** `stale_after_ms`, if set, is at least one batch period;
-- `mock_signal` and `[[source.mock_fault]]` only with a `mock:` port, each with `for_s` present or absent as its kind requires (§6.12);
+- `mock_signal` and `[[source.mock_fault]]` only with a `mock:` port, each with `for_s` present or absent as its kind requires (§6.11);
 - **disabled channels** (`enabled = false`) are checked by every rule above except the duplicate-input rule, then left out of the scan list and the catalog.
 
 **Units and keys:** `unit` is a string from the unit list (§5.11), and anything else is an error; a new unit means adding it to the list. The list is binding: the server also refuses an unlisted unit from a native source (`UNLISTED_UNIT`, [§5.11](05-wire-contract.md#511-units)). If a channel's physical meaning changes (a different sensor on the same input), give it a new `id`: channel keys are never renamed [ADR-016].
 
-**Channel IDs at cutover:** each channel's `id` MUST be the ID the Omnibus adapter gives that channel: `kebab()` of its Omnibus label ([§8.6.1](08-sources.md#861-mapping)), which the migration script below also copies into `name`. So only the component part of each key changes when `daq-main` replaces the adapter (`omnibus-daq-ljm/labjack-t7/opt-301-ox-tank` → `daq-main/labjack-t7/opt-301-ox-tank`), and saved layouts and plots keep working. A test compares the native file's channel IDs with the adapter's for the same Omnibus `config.py`; `--verify-config` warns about any `id` that isn't `kebab(name)` [ADR-016, ADR-044].
+**Channel IDs at cutover:** each channel's `id` MUST be the ID the Omnibus adapter gives that channel: `kebab()` of its Omnibus label ([§8.5.1](08-sources.md#851-mapping)), which the migration script below also copies into `name`. So only the component part of each key changes when `daq-main` replaces the adapter (`omnibus-daq-ljm/labjack-t7/opt-301-ox-tank` → `daq-main/labjack-t7/opt-301-ox-tank`), and saved layouts and plots keep working. A test compares the native file's channel IDs with the adapter's for the same Omnibus `config.py`; `--verify-config` warns about any `id` that isn't `kebab(name)` [ADR-016, ADR-044].
 
 **Migrating from Omnibus's `config.py`:** a one-off script (a developer tool, not shipped) imports an Omnibus `config.py`, calls `setup()`, and writes its sensors out as `[[source.channel]]` blocks for a person to review:
 
@@ -510,52 +509,12 @@ batch_size = 25
 
 - **Decisions:** [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-011](10-decisions.md#adr-011-string-units-from-one-list), [ADR-012](10-decisions.md#adr-012-per-value-problems-enums-start-at-zero), [ADR-016](10-decisions.md#adr-016-catalog-names), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-031](10-decisions.md#adr-031-daq-specifics)
 - **Requirements:** [ORN-DAQ-01](appendix-c-requirements.md#daq-operator), [ORN-DAQ-02](appendix-c-requirements.md#daq-operator)
-- **Related sections:** [§6.15](#615-typed-config-per-role), [§8.2](08-sources.md#82-daq-source-orion-daq), [§8.2.1](08-sources.md#821-changes-from-the-daq-source-and-data-schema)
+- **Related sections:** [§6.14](#614-typed-config-per-role), [§8.2](08-sources.md#82-daq-source-orion-daq), [§8.2.1](08-sources.md#821-changes-from-the-daq-source-and-data-schema)
 - **Tracker issues:** [#92](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/92) DAQ config; [#173](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/173) DAQ config.py migration
 - **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go) (role stub)
 <!-- refs:end -->
 
-## 6.8 RLCS source (`orion rlcs`)
-
-**How it works:** Just the port: RLCS's packet layout is fixed in code, and the source only reads.
-
-```toml
-config_version = 1
-
-[orion]
-server = "http://egse.local:7400"
-mode = "ops"
-
-[source]
-type = "rlcs"                        # must match the subcommand (orion rlcs)
-id = "rlcs"
-port = "usb:2341:0043:RLCS1"        # the clientside box (115200 baud, 'W…R' packets)
-baud = 115200
-# Read-only: no commands, no switch → CAN path (ORN-SAFE-06) [ADR-006]
-```
-
-**`orion rlcs --verify-config` checks:**
-
-- `[source] type` is `rlcs` (checked first; §6.2);
-- `config_version = 1`; unknown keys are errors (§6.2);
-- `[orion]` has `server`, an `http://` URL with a port (§6.4; it may be left out with `--console`), and `mode`, which is `ops` or `test`; a missing or unknown mode is an error (§5.4);
-- `backfill_window_s` is an error: `orion.backfill_window_s: only for acked sources (daq, can)` (§6.4);
-- `id` is a valid ID (§6.2);
-- `port` is one of the §6.3 forms; a `file:` port is an error: `source.port: file: is for orion replay` (§6.3);
-- a `mock:` or `auto` port is refused in ops, and a bare `COMn` port in ops is a warning (§6.3);
-- `[[source.mock_fault]]` only with a `mock:` port, each with `for_s` present or absent as its kind requires (§6.12).
-
-<!-- refs:start -->
-**References**
-
-- **Decisions:** [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-025](10-decisions.md#adr-025-configuration)
-- **Requirements:** [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-RLCS-01](appendix-c-requirements.md#control-rlcs-operator)
-- **Related sections:** [§6.4](#64-orion-every-source-the-omnibus-adapter-the-logger-and-replay), [§8.3](08-sources.md#83-rlcs-source-orion-rlcs)
-- **Tracker issues:** [#69](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/69) RLCS Integration
-- **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go) (role stub)
-<!-- refs:end -->
-
-## 6.9 Fake source (`orion fake`)
+## 6.8 Fake source (`orion fake`)
 
 **How it works:** Random numbers on one channel, with an optional seed for repeatable tests. Its data is marked `SIMULATED`, and an ops server refuses it, so the fake source only runs against a test-mode server.
 
@@ -590,12 +549,12 @@ seed = 1                            # optional, for repeatable tests
 
 - **Decisions:** [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-027](10-decisions.md#adr-027-mocks)
 - **Requirements:** [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer)
-- **Related sections:** [§6.4](#64-orion-every-source-the-omnibus-adapter-the-logger-and-replay), [§7.3](07-source-runtime.md#73-writing-a-driver), [§8.4](08-sources.md#84-fake-source-orion-fake)
+- **Related sections:** [§6.4](#64-orion-every-source-the-omnibus-adapter-the-logger-and-replay), [§7.3](07-source-runtime.md#73-writing-a-driver), [§8.3](08-sources.md#83-fake-source-orion-fake)
 - **Tracker issues:** [#60](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/60) API & Component Prototype
 - **Code (universe):** [`areas/apps/orion/internal/fakesource/doc.go`](/areas/apps/orion/internal/fakesource/doc.go) (doc.go placeholder), [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go) (role stub)
 <!-- refs:end -->
 
-## 6.10 Logger (`orion logger`)
+## 6.9 Logger (`orion logger`)
 
 **How it works:** Where to write, which components to record, and when to warn about disk space. There's one Logger on the EGSE PC and one inside each Launch App (its backend runs it), and both record everything, so `components` is `["*"]` in operations.
 
@@ -633,7 +592,7 @@ min_disk_free_mb = 2048             # default 1024; below it the Logger keeps wr
 - **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go) (role stub)
 <!-- refs:end -->
 
-## 6.11 Replay (`orion replay`)
+## 6.10 Replay (`orion replay`)
 
 **How it works:** What to play back and how fast. Replay only runs against a test-mode server. It's the only replay in Orion: `file:` appears only here, as its input, and no source takes it as a port (§6.3).
 
@@ -656,7 +615,7 @@ input = "file:~/OrionLogs/canlog/can-ltt-1-2026-12-05.canlog"
 can_config = "~/OrionConfigs/can-ltt-1.toml"      # the original orion can file: boards and actuators, for channel names
 ```
 
-**`can_config`:** a `.canlog` holds raw frames only, so replay names its channels from the CAN source file that recorded it, using the same naming as that source ([§8.1.2](08-sources.md#812-reading)). Replay also publishes the raw frames to the CAN log view ([§8.5](08-sources.md#85-replay-orion-replay)) [ADR-019].
+**`can_config`:** a `.canlog` holds raw frames only, so replay names its channels from the CAN source file that recorded it, using the same naming as that source ([§8.1.2](08-sources.md#812-reading)). Replay also publishes the raw frames to the CAN log view ([§8.4](08-sources.md#84-replay-orion-replay)) [ADR-019].
 
 **`orion replay --verify-config` checks:**
 
@@ -672,12 +631,12 @@ can_config = "~/OrionConfigs/can-ltt-1.toml"      # the original orion can file:
 
 - **Decisions:** [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-027](10-decisions.md#adr-027-mocks)
 - **Requirements:** [ORN-LOG-02](appendix-c-requirements.md#anyone-reviewing-a-test-event-history), [ORN-SAFE-01](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder)
-- **Related sections:** [§6.3](#63-port-grammar-sources), [§6.4](#64-orion-every-source-the-omnibus-adapter-the-logger-and-replay), [§8.5](08-sources.md#85-replay-orion-replay)
+- **Related sections:** [§6.3](#63-port-grammar-sources), [§6.4](#64-orion-every-source-the-omnibus-adapter-the-logger-and-replay), [§8.4](08-sources.md#84-replay-orion-replay)
 - **Tracker issues:** [#72](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/72) Replay Service; [#141](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/141) file: link replay
 - **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go) (role stub)
 <!-- refs:end -->
 
-## 6.12 Mock scenarios (any `mock:` source)
+## 6.11 Mock scenarios (any `mock:` source)
 
 Faults use one vocabulary for every source:
 
@@ -690,7 +649,7 @@ at_s = 120                          # + source-specific kinds (DAQ: skipped_scan
 for_s = 35
 ```
 
-`[[source.mock_fault]]` is refused on any port that isn't `mock:`. Every role that accepts a `mock:` port (`can`, `daq` and `rlcs`) MUST accept `[[source.mock_fault]]` on it, so failures can be added to any mock (§6.12.1) [ADR-027].
+`[[source.mock_fault]]` is refused on any port that isn't `mock:`. Every role that accepts a `mock:` port (`can` and `daq`) MUST accept `[[source.mock_fault]]` on it, so failures can be added to any mock (§6.11.1) [ADR-027].
 
 **Which faults take `for_s`:** a fault either lasts or happens once, and `for_s` has no default. `--verify-config` MUST check it:
 
@@ -714,7 +673,7 @@ for_s = 35
 **Mock signals** (DAQ mocks) [ADR-027]:
 
 - **Units:** a signal is written in the channel's unit (`psi`, `lbf`, `degC`, …), not in voltage readings. The mock turns it back into a voltage reading through the inverse of the channel's calibration, and the real calibration then runs on that reading, so the calibration code is tested too.
-- **Precedence:** the shared scenario (`mock:<scenario>`, §6.12.1) defines each channel's signal. A channel's own `[source.channel.mock_signal]` overrides the scenario's. A channel that neither names holds 0, with no noise (spares).
+- **Precedence:** the shared scenario (`mock:<scenario>`, §6.11.1) defines each channel's signal. A channel's own `[source.channel.mock_signal]` overrides the scenario's. A channel that neither names holds 0, with no noise (spares).
 
 <!-- refs:start -->
 **References**
@@ -727,7 +686,7 @@ for_s = 35
 <!-- refs:end -->
 
 
-### 6.12.1 The shared `cold-flow` scenario
+### 6.11.1 The shared `cold-flow` scenario
 
 **How it works:** One scenario, `mock:cold-flow`, is the shared fixture for server, Launch App, DAQms and Data Studio tests [ADR-027]. Each mock is the real source on a `mock:` port, so only the data is fake. Mocks run only against a `test` server, and everything they publish is `SIMULATED`.
 
@@ -735,9 +694,8 @@ for_s = 35
 | --- | --- | --- | --- |
 | `mock-daq` | The LabJack T7 on the pad (`orion daq`, `port = "mock:cold-flow"`) | 1 kHz, in 25-sample batches (40 per second) | 8 channels (below). No commands |
 | `mock-can` | The injector umbilical (`orion can`, `port = "mock:cold-flow"`) | About 200 frames/s | Injector PTs (raw counts), the injector valve's reported state, the altimeters' arm state, the external 5 V state, board status. Commands: `arm` and `disarm` on the altimeters, `set-state` on `canard-5v-output`. The injector valve is read-only (RLCS owns it) |
-| `mock-rlcs` | The RLCS v3 clientside (`orion rlcs`) | 10 Hz | The §8.3 channels. Read-only: no commands |
 
-Failures are added to any of them with `[[source.mock_fault]]` (above). Recorded data is replayed with `orion replay` (§6.11), not with a mock.
+Failures are added to any of them with `[[source.mock_fault]]` (above). Recorded data is replayed with `orion replay` (§6.10), not with a mock.
 
 **`mock-daq` channels** (device `labjack-t7`; the sensors in Omnibus's pad config, following a cold-flow fill; spare inputs are disabled):
 
@@ -770,7 +728,7 @@ Failures are added to any of them with `[[source.mock_fault]]` (above). Recorded
 - **Decisions:** [ADR-027](10-decisions.md#adr-027-mocks)
 <!-- refs:end -->
 
-## 6.13 The operations file (`operations.toml`)
+## 6.12 The operations file (`operations.toml`)
 
 One reviewed file, owned with the subsystem leads [ADR-035]. It defines the subsystems and the named operations. Only the server loads it (its `operations` key, §6.5). When a source registers, the server sends it the typed definitions of the operations for its devices; the source checks them against its own RocketCAN definitions and refuses the registration (`OPERATIONS_MISMATCH`) if one doesn't match ([§5.6](05-wire-contract.md#56-components-api), [§7.6](07-source-runtime.md#76-delivery) rule 6). So there's one copy, checked where it's used, and no source file names it.
 
@@ -888,12 +846,12 @@ Name lookups are small interfaces defined where they're used (for example `canbr
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-020](10-decisions.md#adr-020-commands), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-030](10-decisions.md#adr-030-parsley), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
+- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-020](10-decisions.md#adr-020-commands), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-030](10-decisions.md#adr-030-parsley), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
 - **Requirements:** [LA-ALL-05](appendix-c-requirements.md#all-operators), [ORN-SAFE-05](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder), [ORN-GNC-01](appendix-c-requirements.md#controls-gnc-members), [ORN-PAY-01](appendix-c-requirements.md#payload), [ORN-TEL-03](appendix-c-requirements.md#telemetry-operator), [LA-TEL-01](appendix-c-requirements.md#telemetry-operator-1), [LA-TEL-02](appendix-c-requirements.md#telemetry-operator-1), [LA-TEL-05](appendix-c-requirements.md#telemetry-operator-1), [LA-GNC-02](appendix-c-requirements.md#gnc-operator)
 - **Related sections:** [§3.7](03-design-doc.md#37-commands-and-arming), [§5.7.1](05-wire-contract.md#571-catalog), [§8.1.3](08-sources.md#813-writing), [C-4](12-open-questions.md)
 <!-- refs:end -->
 
-## 6.14 Omnibus adapter (`orion omnibus`)
+## 6.13 Omnibus adapter (`orion omnibus`)
 
 **How it works:** Where the Omnibus server is, and how each Omnibus CAN instance maps to an Orion component and connection type. The adapter has no backfill (none of its components is acked), so its `[orion]` table takes no `backfill_window_s`.
 
@@ -928,7 +886,7 @@ connection = "UMBILICAL"
 
 Unknown instances are still mirrored, under `omnibus-can-<kebab(host)>`, or `omnibus-can-<kebab(host)>-<kebab(port)>` when that host has more than one instance. Each `[[omnibus.can]]` entry avoids this.
 
-**Command ownership:** a device is commanded through the adapter **or** a native source, never both. List a device in `native_command_devices` once its native source takes over commanding it (migration stage 1); each entry must be a valid device ID. This is the only command control: the adapter has no read-only mode. See [§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus). Like a CAN source, the adapter receives its operation definitions from the server when it registers (§6.13), so its file has no operations key.
+**Command ownership:** a device is commanded through the adapter **or** a native source, never both. List a device in `native_command_devices` once its native source takes over commanding it (migration stage 1); each entry must be a valid device ID. This is the only command control: the adapter has no read-only mode. See [§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus). Like a CAN source, the adapter receives its operation definitions from the server when it registers (§6.12), so its file has no operations key.
 
 **`orion omnibus --verify-config` checks:**
 
@@ -950,7 +908,7 @@ Unknown instances are still mirrored, under `omnibus-can-<kebab(host)>`, or `omn
 <!-- refs:end -->
 
 
-## 6.15 Typed config, per role
+## 6.14 Typed config, per role
 
 *Example (illustrative).* What each role decodes its file into. Every key above appears here. `--verify-config` decodes strictly into these types, applies defaults as a separate step, then runs the checks listed in each section. Pointer types mean presence is tracked, so a missing value is not the same as zero.
 
@@ -1054,19 +1012,6 @@ type DAQFile struct {
     } `toml:"source"`
 }
 
-// orion rlcs (read-only)
-type RLCSFile struct {
-    ConfigVersion int   `toml:"config_version"`
-    Orion         Orion `toml:"orion"`
-    Source        struct {
-        Type string `toml:"type"` // required; must be "rlcs" (checked first)
-        ID   string `toml:"id"`   // "rlcs"
-        Port string `toml:"port"` // the clientside box
-        Baud *int   `toml:"baud"` // default 115200
-        MockFaults []MockFault `toml:"mock_fault"` // mock: ports only
-    } `toml:"source"`
-}
-
 // orion fake
 type FakeFile struct {
     ConfigVersion int   `toml:"config_version"`
@@ -1125,14 +1070,14 @@ type OmnibusFile struct {
 type MockFault struct {
     Kind    string   `toml:"kind"`    // link_down | silence | stall | device_restart | corrupt | withhold_confirmation | (DAQ) skipped_scans | short_read | voltage_reading | no_ljm
     AtS     float64  `toml:"at_s"`
-    ForS    *float64 `toml:"for_s"`   // required for faults that last, refused for one-off faults (§6.12)
+    ForS    *float64 `toml:"for_s"`   // required for faults that last, refused for one-off faults (§6.11)
     Channel string   `toml:"channel"` // voltage_reading only
     Value   *float64 `toml:"value"`   // voltage_reading only
     Scans   *int     `toml:"scans"`   // skipped_scans, short_read
     PeakScans *int   `toml:"peak_scans"` // stall on a DAQ mock: the LJM backlog's peak
 }
 type MockSignal struct {
-    Kind      string       `toml:"kind"`      // hold | ramp | profile | sine, in the channel's unit; overrides the scenario's signal (§6.12)
+    Kind      string       `toml:"kind"`      // hold | ramp | profile | sine, in the channel's unit; overrides the scenario's signal (§6.11)
     Value     *float64     `toml:"value"`     // hold
     From      *float64     `toml:"from"`      // ramp: from → to in a straight line over over_s, then to
     To        *float64     `toml:"to"`
@@ -1154,7 +1099,7 @@ type MockSignal struct {
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/internal/config/config.go`](/areas/apps/orion/internal/config/config.go)
 <!-- refs:end -->
 
-## 6.16 Deployment and supervision
+## 6.15 Deployment and supervision
 
 Each Orion process is one copy of the `orion` binary running one role with one file (§6.1). A **supervisor** starts, restarts and stops the processes on each computer: systemd on the EGSE PC, and the Launch App backend on a Mission Control laptop ([§9.5](09-clients.md#95-launch-app-backend)) [ADR-024].
 
@@ -1218,7 +1163,7 @@ $ systemctl start orion.target
 $ orion-ctl status
 egse (EGSE PC)   server egse-main  1.0.0  up 3h  disk 41 GB free   clock synced (+0.0 ms)
                  can can-injector  ONLINE   can can-upper ONLINE   daq daq-main ONLINE   logger logger-egse writing
-mc-laptop-3      can can-ltt-1 ONLINE   can can-ltt-2 STALE (no signal)   rlcs ONLINE   clock synced (+1.8 ms)
+mc-laptop-3      can can-ltt-1 ONLINE   can can-ltt-2 STALE (no signal)   clock synced (+1.8 ms)
 $ orion-ctl rollback 1.0.0       # releases kept in /opt/orion/releases/
 ```
 

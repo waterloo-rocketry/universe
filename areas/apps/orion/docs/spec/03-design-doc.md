@@ -63,9 +63,10 @@ Every decision in this design doc, in plain words, with the technical name in br
 | No second-level ("child") servers that forward to the main one. Equipment on another computer connects to the main server directly, and working without the pad is local mode, [§3.4](#34-local-mode) (child servers, server links, forwarding) | Not doing | [§3.2](#32-system-overview) |
 | Each piece of hardware gets its own small program, so one can restart or fail without affecting the others (one source per process, not goroutines in one process) | Decided | [§3.3](#33-processes-and-placement) |
 | Every Orion program is the same installed program, told which job to do when it starts (one binary; the role is a subcommand) | Decided | [§3.3](#33-processes-and-placement) |
-| The server, umbilical CAN, DAQ and a recorder run on the pad computer; the radio ground stations, RLCS, the Launch App and its recorder run at Mission Control (placement) | Decided | [§3.3](#33-processes-and-placement) |
+| The server, umbilical CAN, DAQ and a recorder run on the pad computer; the radio ground stations, the Launch App and its recorder run at Mission Control (placement) | Decided | [§3.3](#33-processes-and-placement) |
 | Each LTT radio ground station gets its own program and can send as well as receive; there can be several; the old binary radio format is dropped from v1 (one two-way source per station) | Decided | [§3.3](#33-processes-and-placement) |
-| Orion only reads RLCS and never commands it (read-only RLCS source; the switch → CAN path removed) | Decided | [§3.3](#33-processes-and-placement) |
+| Orion doesn't connect to RLCS: it neither reads nor commands it, and the Omnibus path where RLCS switches drive CAN isn't carried over (no RLCS source; the switch → CAN path not carried) | Decided | [§3.3](#33-processes-and-placement) |
+| Showing and recording RLCS state in Orion; it may be added in a later version if it's needed (an RLCS source) | Deferred | [§3.3](#33-processes-and-placement) |
 | A board plugged in by USB can send as well as receive, under the same safety rules as every other link (two-way USB debug connections) | Decided | [§3.3](#33-processes-and-placement) |
 | The Launch App starts the Orion programs it needs as separate programs, not inside itself (child processes of the same binary) | Decided | [§3.3](#33-processes-and-placement) |
 | The Launch App is always connected to one Orion server. One local mode lets a laptop run its own server, either standing in for the pad (ops, every safety rule on) or for bench work (test) (always-on client plus local mode) | Decided | [§3.4](#34-local-mode) |
@@ -120,7 +121,7 @@ Every decision in this design doc, in plain words, with the technical name in br
 | A faster local channel between programs on the same computer, only if the full-load test fails (Unix domain sockets or named pipes, C-9) | Considering | [§3.9](#39-transport-and-connections) |
 | A version tag on every request, not only when connecting (`Orion-Api-Version` header, C-3) | Considering | [§3.9](#39-transport-and-connections) |
 | The exact traffic limit per screen over the pad link: 4000 kbps proposed, to be set from measurements (cap default, C-8) | Considering | [§3.9](#39-transport-and-connections) |
-| DAQ and CAN programs keep 30 s of what they've sent and re-send it after a drop, so short drops lose nothing. RLCS, simulated sources and the Omnibus adapter send live data only, and count what they miss (acked delivery with a 30 s backfill) | Decided | [§3.10](#310-delivery-reconnects-and-restarts) |
+| DAQ and CAN programs keep 30 s of what they've sent and re-send it after a drop, so short drops lose nothing. Simulated sources and the Omnibus adapter send live data only, and count what they miss (acked delivery with a 30 s backfill) | Decided | [§3.10](#310-delivery-reconnects-and-restarts) |
 | The server keeps 30 s for each laptop's live views and recorder too, and late data fills in screens and history (one backfill definition for both legs) | Decided | [§3.10](#310-delivery-reconnects-and-restarts) |
 | Each program run and each server start has its own ID, so a restart is never mistaken for a reconnect (`instance_id`, `boot_id`, `sequence`) | Decided | [§3.10](#310-delivery-reconnects-and-restarts) |
 | Reconnecting to the server retries quickly (0.5 s, growing to every 5 s); reopening hardware retries from 1 s, growing to every 10 s (two reconnect policies) | Decided | [§3.10](#310-delivery-reconnects-and-restarts) |
@@ -152,14 +153,13 @@ Every decision in this design doc, in plain words, with the technical name in br
 
 ## 3.2 System overview
 
-**In plain words:** Orion is the ground software between the hardware and the people. Small programs next to the hardware (the **sources**) read the rocket, the pad sensors and RLCS, and send what they read to one central program, the **Orion Server**, on the pad computer. Every screen and every recorder gets its data from that server, and every command an operator sends goes through it. So everyone sees the same values, and every command follows the same rules.
+**In plain words:** Orion is the ground software between the hardware and the people. Small programs next to the hardware (the **sources**) read the rocket and the pad sensors, and send what they read to one central program, the **Orion Server**, on the pad computer. Every screen and every recorder gets its data from that server, and every command an operator sends goes through it. So everyone sees the same values, and every command follows the same rules.
 
 **How the requirements are met:**
 
 | Requirement | What it asks for | What Orion does | Decision record |
 | --- | --- | --- | --- |
 | [ORN-TEL-01](appendix-c-requirements.md#telemetry-operator) | See rocket data from the umbilical and from each LTT radio at the same time, and know which path each value came from | Each path has its own source, and every value is labelled with the source it came from | [§3.3](#33-processes-and-placement), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each) |
-| [ORN-RLCS-01](appendix-c-requirements.md#control-rlcs-operator) | RLCS valve, heater and ignition states, currents and battery voltages available to every operator, and recorded | An RLCS source reads RLCS (it never commands it), so its values reach every screen and every recording | [§3.3](#33-processes-and-placement), [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops) |
 | [ORN-DAQ-08](appendix-c-requirements.md#daq-operator) | Pad sensor data on a laptop at the pad, over the local Wi-Fi, when the Mission Control link has failed | DAQms is served from the pad computer and reads the server over the pad Wi-Fi | [§3.3](#33-processes-and-placement), [ADR-004](10-decisions.md#adr-004-placement) |
 
 Every other requirement is met in the sections below; [chapter 11](11-requirements.md) traces every one.
@@ -187,8 +187,6 @@ During fill, the DAQ operator calls out the oxidizer tank pressure (OPT-301) eve
 ┌────────────────────────┴─ MISSION CONTROL laptops ─────────────────────────────────┐
 │ orion can     can-ltt-1     ◄── USB ── ground station 1 ◄── LTT radio              │
 │ orion can     can-ltt-2     ◄── USB ── ground station 2 ◄── LTT radio              │
-│ orion rlcs    rlcs          ◄── USB ── RLCS clientside (read-only)                 │
-│                                        (clientside ◄── RLCS radio ──► towerside)   │
 │ Launch App    Electron + bundled Go backend; local mode = its own server + sources │
 │ orion logger  (in each Launch App) ──► operator files                              │
 └────────────────────────────────────────────────────────────────────────────────────┘
@@ -210,7 +208,6 @@ flowchart LR
     L2[can-ltt-2] -->|acked batches, raw frames| S
     S -->|dispatch| L1
     S -->|dispatch| L2
-    R[rlcs, read-only] -->|batches, not acked| S
     LA[Launch App backend] -->|commands, arming, events, logs| S
     S -->|telemetry, status, events, history| LA
     S -->|recording| LM[Logger] --> FM[(operator files)]
@@ -222,7 +219,7 @@ flowchart LR
 | Kind | What it is | Processes |
 | --- | --- | --- |
 | **Server** | Holds the catalog, latest values, history, staleness, the command and event journals; routes commands | `orion server` (one, on the EGSE PC) |
-| **Sources** | Read one hardware connection each and publish its data; CAN sources also write commands | `orion can`, `orion daq`, `orion rlcs`, `orion fake`; `orion omnibus` during migration |
+| **Sources** | Read one hardware connection each and publish its data; CAN sources also write commands | `orion can`, `orion daq`, `orion fake`; `orion omnibus` during migration |
 | **Sinks** | Subscribe to the server | Loggers (`orion logger`), the Launch App backend, DAQms; Data Studio works on recordings afterwards |
 
 **Key contracts:**
@@ -244,22 +241,21 @@ flowchart LR
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-001](10-decisions.md#adr-001-sourceserversink-one-server), [ADR-004](10-decisions.md#adr-004-placement), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-041](10-decisions.md#adr-041-pad-link-priority), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter)
-- **Related sections:** [§2.1](02-terms.md#21-places-and-hardware), [§2.2](02-terms.md#22-processes-and-roles), [§3.3](#33-processes-and-placement), [§4.1](04-walkthrough.md#41-start-up-on-the-pad), [§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus)
+- **Decisions:** [ADR-001](10-decisions.md#adr-001-sourceserversink-one-server), [ADR-004](10-decisions.md#adr-004-placement), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-041](10-decisions.md#adr-041-pad-link-priority), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter)
+- **Related sections:** [§2.1](02-terms.md#21-places-and-hardware), [§2.2](02-terms.md#22-processes-and-roles), [§3.3](#33-processes-and-placement), [§4.1](04-walkthrough.md#41-start-up-on-the-pad), [§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus)
 - **Tracker issues:** [#51](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/51) Orion project; [#58](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/58) Requirements and Architecture
 - **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go)
 <!-- refs:end -->
 
 ## 3.3 Processes and placement
 
-**In plain words:** Orion is split into small programs: one per piece of hardware, plus the server and the recorders. Each runs on the computer its hardware is plugged into: the umbilical CAN links and the LabJack on the pad computer; the radio ground stations and RLCS on Mission Control laptops. Because each program is separate, one can be restarted (for example after replugging a cable) or can fail without disturbing the others.
+**In plain words:** Orion is split into small programs: one per piece of hardware, plus the server and the recorders. Each runs on the computer its hardware is plugged into: the umbilical CAN links and the LabJack on the pad computer; the radio ground stations on Mission Control laptops. Orion doesn't connect to RLCS. Because each program is separate, one can be restarted (for example after replugging a cable) or can fail without disturbing the others.
 
 **How the requirements are met:**
 
 | Requirement | What it asks for | What Orion does | Decision record |
 | --- | --- | --- | --- |
 | [ORN-TEL-01](appendix-c-requirements.md#telemetry-operator) | Data from the umbilical and from each LTT radio at the same time, with each value's path visible | One program per umbilical link and one per ground station; each value carries its program's name | [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each) |
-| [ORN-RLCS-01](appendix-c-requirements.md#control-rlcs-operator) | RLCS states and voltages available to every operator, and recorded | A read-only RLCS program on the Mission Control laptop that's connected to RLCS | [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops) |
 | [ORN-SW-03](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Orion restarts by itself after a crash, and clients reconnect within 30 s of the server returning | Each program restarts on its own while the others keep running; reconnecting is covered in [§3.10](#310-delivery-reconnects-and-restarts) | [ADR-003](10-decisions.md#adr-003-one-source-per-process) |
 | [ORN-SW-07](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Omnibus stays fully usable until each migration stage is approved, and Orion runs beside it without disturbing it | A separate adapter program mirrors Omnibus into Orion without changing Omnibus | [§3.12](#312-migration-the-omnibus-adapter), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter) |
 | [ORN-DAQ-08](appendix-c-requirements.md#daq-operator) | Pad sensor data on a pad laptop over Wi-Fi when the Mission Control link fails | DAQms is served from the pad computer, next to the server | [ADR-004](10-decisions.md#adr-004-placement) |
@@ -305,9 +301,7 @@ flowchart TB
 
 - **The Orion Server** (EGSE PC).
 - **Pad sources** (EGSE PC): `can-injector`, `can-upper`, `daq-main`.
-- **Mission Control sources:**
-    - `can-ltt-1`, `can-ltt-2`, …: one per LTT ground station (there's more than one);
-    - `rlcs`, which reads the RLCS clientside **read-only**.
+- **Mission Control sources:** `can-ltt-1`, `can-ltt-2`, …: one per LTT ground station (there's more than one).
 - **Sinks:** the Logger on the EGSE PC, the Logger inside each Launch App, the Launch App backend, and DAQms (served from the EGSE PC).
 - **During migration:** the Omnibus adapter (`orion omnibus`) on the EGSE PC.
 
@@ -324,7 +318,7 @@ flowchart TB
 
 **Integration contracts:**
 
-- **Supervision:** systemd on the EGSE PC ([§6.16](06-configuration.md#616-deployment-and-supervision)), the Launch App backend at Mission Control ([§9.5](09-clients.md#95-launch-app-backend)).
+- **Supervision:** systemd on the EGSE PC ([§6.15](06-configuration.md#615-deployment-and-supervision)), the Launch App backend at Mission Control ([§9.5](09-clients.md#95-launch-app-backend)).
 - **Connections:** every process connects to the server through the contract in [§3.9](#39-transport-and-connections).
 
 **Decisions:**
@@ -333,18 +327,19 @@ flowchart TB
 | --- | --- | --- |
 | Each piece of hardware gets its own small program, so one can restart or fail without affecting the others (one source per process, not goroutines in one process) | Decided | [ADR-003](10-decisions.md#adr-003-one-source-per-process) |
 | Every Orion program is the same installed program, told which job to do when it starts (one binary; the role is a subcommand) | Decided | [ADR-002](10-decisions.md#adr-002-one-binary-the-role-is-a-subcommand) |
-| The server, umbilical CAN, DAQ and a recorder run on the pad computer; the radio ground stations, RLCS, the Launch App and its recorder run at Mission Control (placement) | Decided | [ADR-004](10-decisions.md#adr-004-placement) |
+| The server, umbilical CAN, DAQ and a recorder run on the pad computer; the radio ground stations, the Launch App and its recorder run at Mission Control (placement) | Decided | [ADR-004](10-decisions.md#adr-004-placement) |
 | Each LTT radio ground station gets its own program and can send as well as receive; there can be several; the old binary radio format is dropped from v1 (one two-way source per station) | Decided | [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each) |
-| Orion only reads RLCS and never commands it (read-only RLCS source; the switch → CAN path removed) | Decided | [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops) |
+| Orion doesn't connect to RLCS: it neither reads nor commands it, and the Omnibus path where RLCS switches drive CAN isn't carried over (no RLCS source; the switch → CAN path not carried) | Decided | [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops) |
+| Showing and recording RLCS state in Orion; it may be added in a later version if it's needed (an RLCS source) | Deferred | [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops) |
 | A board plugged in by USB can send as well as receive, under the same safety rules as every other link (two-way USB debug connections) | Decided | [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route) |
 | The Launch App starts the Orion programs it needs as separate programs, not inside itself (child processes of the same binary) | Decided | [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-029](10-decisions.md#adr-029-apps) |
 
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-001](10-decisions.md#adr-001-sourceserversink-one-server), [ADR-002](10-decisions.md#adr-002-one-binary-the-role-is-a-subcommand), [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-004](10-decisions.md#adr-004-placement), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-023](10-decisions.md#adr-023-transport-and-the-benchmark-gate), [ADR-024](10-decisions.md#adr-024-deployment), [ADR-029](10-decisions.md#adr-029-apps), [ADR-043](10-decisions.md#adr-043-node-status-and-offline-releases), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter)
-- **Related sections:** [§2.1](02-terms.md#21-places-and-hardware), [§2.2](02-terms.md#22-processes-and-roles), [§3.11](#311-configuration-deployment-and-supervision), [§4.1](04-walkthrough.md#41-start-up-on-the-pad), [§6.1](06-configuration.md#61-command-line), [§6.16](06-configuration.md#616-deployment-and-supervision), [§7.12](07-source-runtime.md#712-containment), [§8.3](08-sources.md#83-rlcs-source-orion-rlcs), [§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus), [§9.5](09-clients.md#95-launch-app-backend)
-- **Tracker issues:** [#58](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/58) Requirements and Architecture; [#62](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/62) Deployment; [#130](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/130) CAN Bridge (one source per LTT station); [#138](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/138) LTT, raw log and replay; [#69](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/69) RLCS Integration
+- **Decisions:** [ADR-001](10-decisions.md#adr-001-sourceserversink-one-server), [ADR-002](10-decisions.md#adr-002-one-binary-the-role-is-a-subcommand), [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-004](10-decisions.md#adr-004-placement), [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-023](10-decisions.md#adr-023-transport-and-the-benchmark-gate), [ADR-024](10-decisions.md#adr-024-deployment), [ADR-029](10-decisions.md#adr-029-apps), [ADR-043](10-decisions.md#adr-043-node-status-and-offline-releases), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter)
+- **Related sections:** [§2.1](02-terms.md#21-places-and-hardware), [§2.2](02-terms.md#22-processes-and-roles), [§3.11](#311-configuration-deployment-and-supervision), [§4.1](04-walkthrough.md#41-start-up-on-the-pad), [§6.1](06-configuration.md#61-command-line), [§6.15](06-configuration.md#615-deployment-and-supervision), [§7.12](07-source-runtime.md#712-containment), [§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus), [§9.5](09-clients.md#95-launch-app-backend)
+- **Tracker issues:** [#58](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/58) Requirements and Architecture; [#62](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/62) Deployment; [#130](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/130) CAN Bridge (one source per LTT station); [#138](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/138) LTT, raw log and replay
 - **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go), [`areas/apps/orion/internal/server/doc.go`](/areas/apps/orion/internal/server/doc.go) (doc.go placeholder)
 <!-- refs:end -->
 
@@ -410,7 +405,7 @@ LOCAL MODE  renderer ─► Electron main ─► backend client ──► local 
 **References**
 
 - **Decisions:** [ADR-001](10-decisions.md#adr-001-sourceserversink-one-server), [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-027](10-decisions.md#adr-027-mocks), [ADR-029](10-decisions.md#adr-029-apps), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-046](10-decisions.md#adr-046-numbers-proposed-by-the-requirements-draft-are-adopted)
-- **Related sections:** [§2.2](02-terms.md#22-processes-and-roles), [§4.7](04-walkthrough.md#47-mission-control-loses-the-pad), [§4.9](04-walkthrough.md#49-a-bench-session), [§6.6](06-configuration.md#66-can-source-orion-can), [§9.5](09-clients.md#95-launch-app-backend)
+- **Related sections:** [§2.2](02-terms.md#22-processes-and-roles), [§4.6](04-walkthrough.md#46-mission-control-loses-the-pad), [§4.8](04-walkthrough.md#48-a-bench-session), [§6.6](06-configuration.md#66-can-source-orion-can), [§9.5](09-clients.md#95-launch-app-backend)
 - **Tracker issues:** [#70](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/70) App Integration; [#19](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/19) Launch App
 <!-- refs:end -->
 
@@ -597,7 +592,7 @@ flowchart LR
 **References**
 
 - **Decisions:** [ADR-013](10-decisions.md#adr-013-loss-counting-and-gaps), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-027](10-decisions.md#adr-027-mocks), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-045](10-decisions.md#adr-045-data-studio-owns-export-logger-dumps-and-long-term-history), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
-- **Related sections:** [§3.10](#310-delivery-reconnects-and-restarts), [§5.9](05-wire-contract.md#59-recording), [§5.14](05-wire-contract.md#514-events), [§8.1.2](08-sources.md#812-reading), [§8.5](08-sources.md#85-replay-orion-replay), [§9.3a](09-clients.md#93a-watching-every-stations-commands-and-setting-zero-offsets), [§9.4](09-clients.md#94-logger-orion-logger)
+- **Related sections:** [§3.10](#310-delivery-reconnects-and-restarts), [§5.9](05-wire-contract.md#59-recording), [§5.14](05-wire-contract.md#514-events), [§8.1.2](08-sources.md#812-reading), [§8.4](08-sources.md#84-replay-orion-replay), [§9.3a](09-clients.md#93a-watching-every-stations-commands-and-setting-zero-offsets), [§9.4](09-clients.md#94-logger-orion-logger)
 - **Tracker issues:** [#71](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/71) Logging Service & Format; [#72](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/72) Replay Service; [#140](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/140) Raw .canlog writer; [#141](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/141) file: link replay; [#83](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/83) Data Studio Export
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/internal/canbridge/types.go`](/areas/apps/orion/internal/canbridge/types.go)
 <!-- refs:end -->
@@ -612,10 +607,10 @@ flowchart LR
 | --- | --- | --- | --- |
 | [ORN-SAFE-01](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | Commands only when an operator explicitly asks (or starts a script in bench mode) | Orion never sends a command on its own: no automatic retries, replays never send, and scripts work only in test mode | [ADR-020](10-decisions.md#adr-020-commands), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only) |
 | [ORN-SAFE-02](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | A command that can't be delivered in time is dropped and reported, never sent late | Every command has a deadline: 5 s by default, and never longer. Past it, the command is reported as expired and never sent | [ADR-020](10-decisions.md#adr-020-commands) |
-| [ORN-SAFE-03](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | An Orion crash or restart changes no valve, igniter, charging or arming state | Orion holds no hardware state and re-sends nothing after a restart; commands not yet sent end "unknown" | [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-020](10-decisions.md#adr-020-commands) |
+| [ORN-SAFE-03](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | An Orion crash or restart changes no valve, igniter, charging or arming state | Orion holds no hardware state and re-sends nothing after a restart; commands not yet sent end "unknown" | [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-020](10-decisions.md#adr-020-commands) |
 | [ORN-SAFE-04](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | Each command states its exact target; unknown or ambiguous targets are rejected | Every command names its device, and its link when there's more than one; otherwise it's refused before anything is sent | [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks) |
 | [ORN-SAFE-05](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | Tell "command sent" apart from "state confirmed by telemetry" | Each command shows sent, confirmed, and not confirmed (no confirmation in time) as different outcomes; it's confirmed only from the device's own status | [ADR-020](10-decisions.md#adr-020-commands) |
-| [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | In operations, refuse CAN commands for actuators RLCS controls (injector valves, ignition) | Refused by the server and by the CAN program in operations, whoever asks | [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops) |
+| [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | In operations, refuse CAN commands for actuators RLCS controls (injector valves, ignition) | Refused by the server and by the CAN program in operations, whoever asks | [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops) |
 | [ORN-SAFE-08](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | Every station sees each command and which station sent it | Every request and outcome is in the shared journal ([§3.6](#36-recording-events-and-replay)) | [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets) |
 | [ORN-TEL-02](appendix-c-requirements.md#telemetry-operator) | Commands over LTT with no EGSE or pad network | Local mode in ops keeps the whole command path on the laptop ([§3.4](#34-local-mode)) | [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks) |
 | [ORN-GNC-01](appendix-c-requirements.md#controls-gnc-members), [ORN-PAY-01](appendix-c-requirements.md#payload) | Named canard and payload operations that report their result from telemetry | Named operations from one reviewed list, each with the value that confirms it | [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file) |
@@ -684,10 +679,10 @@ sequenceDiagram
 | A command is sent before its deadline or never, is never retried automatically, and is confirmed only by the device's own status; dangerous ones need arming. The operator sees "sent", "confirmed" and "not confirmed" as different outcomes (command rules: default and maximum deadline 5 s, settle time 200 ms by default and set per actuator, `UNCONFIRMED` state, arming, command journal) | Decided | [ADR-020](10-decisions.md#adr-020-commands) |
 | When a device can be reached over more than one link, the operator chooses the link (command routes; `via`) | Decided | [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks) |
 | The app sets each CAN message's priority, and the CAN program sends it as given (`prio` set by the app; no `tx_prio`) | Decided | [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given) |
-| In operations, Orion refuses to command the injector valves and igniter, which RLCS controls (RLCS-owned actuators refused in ops) | Decided | [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops) |
+| In operations, Orion refuses to command the injector valves and igniter, which RLCS controls (RLCS-owned actuators refused in ops) | Decided | [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops) |
 | Operator actions come from one reviewed list; "disarm all" is one confirmed command per board (named operations) | Decided | [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file) |
 | Free-form and scripted CAN sends work only in test mode (raw and scripted sends test-only) | Decided | [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only) |
-| Ground commands for QD301 and ignition (auto-sequencing) are outside software's scope and ownership | Decided | [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops) |
+| Ground commands for QD301 and ignition (auto-sequencing) are outside software's scope and ownership | Decided | [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops) |
 | No per-subsystem control locks in v1: every station sees every command, and dangerous actions need the single arm | Decided | [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets) |
 | A newer command for the same device replaces an older one that hasn't been sent yet (C-2) | Considering | [ADR-020](10-decisions.md#adr-020-commands) |
 | Real operator accounts and permissions | Deferred | [§12.3](12-open-questions.md#123-deferred) |
@@ -696,8 +691,8 @@ sequenceDiagram
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
-- **Related sections:** [§2.6](02-terms.md#26-commands), [§4.4](04-walkthrough.md#44-the-telemetry-operator-disarms-an-altimeter), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§5.13](05-wire-contract.md#513-errors), [§5.14](05-wire-contract.md#514-events), [§6.13](06-configuration.md#613-the-operations-file-operationstoml), [§7.8](07-source-runtime.md#78-command-executor), [§8.1.3](08-sources.md#813-writing), [§9.3](09-clients.md#93-sending-a-command)
+- **Decisions:** [ADR-005](10-decisions.md#adr-005-ltt-ground-stations-are-radios-plus-usb-debug-boards-two-way-one-source-each), [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-008](10-decisions.md#adr-008-usb-debug-connections-are-two-way-under-the-same-rules-as-every-route), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-020](10-decisions.md#adr-020-commands), [ADR-021](10-decisions.md#adr-021-ltt-is-two-way-command-routes-the-operator-picks), [ADR-035](10-decisions.md#adr-035-named-operations-and-subsystems-from-one-reviewed-file), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
+- **Related sections:** [§2.6](02-terms.md#26-commands), [§4.4](04-walkthrough.md#44-the-telemetry-operator-disarms-an-altimeter), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§5.13](05-wire-contract.md#513-errors), [§5.14](05-wire-contract.md#514-events), [§6.12](06-configuration.md#612-the-operations-file-operationstoml), [§7.8](07-source-runtime.md#78-command-executor), [§8.1.3](08-sources.md#813-writing), [§9.3](09-clients.md#93-sending-a-command)
 - **Tracker issues:** [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service; [#148](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/148) Writing: commands and raw sends; [#149](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/149) Binder; [#150](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/150) Send safety and rate limit; [#151](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/151) Writer
 - **Code (universe):** [`areas/apps/orion/internal/canbridge/types.go`](/areas/apps/orion/internal/canbridge/types.go), [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/internal/component/doc.go`](/areas/apps/orion/internal/component/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/server/doc.go`](/areas/apps/orion/internal/server/doc.go) (doc.go placeholder)
 <!-- refs:end -->
@@ -865,7 +860,7 @@ flowchart LR
 
 ## 3.10 Delivery, reconnects and restarts
 
-**In plain words:** Networks drop. When the link between a source and the server drops for up to 30 seconds, the DAQ and CAN programs hold on to what they read and send it once the link is back, so nothing is lost, and screens fill in the gap. The same happens between the server and each laptop. Anything older, or from a program that doesn't keep a copy (RLCS), is shown as a counted, marked hole; it's never hidden. Commands are the exception: a command is never re-sent after a drop or a restart, because repeating an action could be dangerous.
+**In plain words:** Networks drop. When the link between a source and the server drops for up to 30 seconds, the DAQ and CAN programs hold on to what they read and send it once the link is back, so nothing is lost, and screens fill in the gap. The same happens between the server and each laptop. Anything older, or from a program that doesn't keep a copy (a simulated source or the Omnibus adapter), is shown as a counted, marked hole; it's never hidden. Commands are the exception: a command is never re-sent after a drop or a restart, because repeating an action could be dangerous.
 
 **How the requirements are met:**
 
@@ -881,7 +876,7 @@ flowchart LR
 
 **Example scenario: The pad link drops for 20 seconds during fill**
 
-Suppose the link between Mission Control and the pad drops for 20 seconds during fill. At the pad nothing is lost: the server, `daq-main` and the pad recorder all keep running. When the link is back, the Mission Control recorder and the Launch App's plots fill in the 20-second hole from the server, marked as late data. RLCS doesn't keep a copy, so its 20 seconds show as a counted, marked gap.
+Suppose the link between Mission Control and the pad drops for 20 seconds during fill. At the pad nothing is lost: the server, `daq-main` and the pad recorder all keep running. When the link is back, the Mission Control recorder and the Launch App's plots fill in the 20-second hole from the server, marked as late data.
 
 **Example scenario (DAQ): The Orion Server restarts mid-fill**
 
@@ -915,7 +910,7 @@ sequenceDiagram
 **Key contracts:**
 
 1. **Backfill has one definition for both legs** ([§5.16](05-wire-contract.md#516-backfill)): after a drop, the receiver says the last thing it has, and the sender re-sends everything after that, as long as it still holds it (30 s). Anything older is reported as a gap [ADR-048].
-2. **Source → server:** DAQ and CAN use acked delivery. They keep everything they send to the server for 30 s until it's acknowledged and resume after a reconnect: for CAN that's batches, raw CAN frames and command write results. RLCS, the fake source and the Omnibus adapter send live data only after a reconnect, and report what they read but couldn't send in `lost` (an `OUTAGE` gap) [ADR-018].
+2. **Source → server:** DAQ and CAN use acked delivery. They keep everything they send to the server for 30 s until it's acknowledged and resume after a reconnect: for CAN that's batches, raw CAN frames and command write results. The fake source and the Omnibus adapter send live data only after a reconnect, and report what they read but couldn't send in `lost` (an `OUTAGE` gap) [ADR-018].
 3. **Server → clients:** live telemetry, the raw CAN view and recordings resume from a 30 s window. The event journal resumes from the whole operations session. Status is sent in full on reconnect [ADR-048].
 4. **Late data:** data re-sent after an outage goes into the history, to open screens (marked `backfill`, slotted in by time) and to Loggers. A latest value only changes if the re-sent one is newer [ADR-048].
 5. **Loss is always shown:** data is lost only when an outage outlasts the window (an `OUTAGE` gap) or the window overflows while connected (a `LOST_AT_SOURCE` gap) [ADR-013, ADR-018].
@@ -935,7 +930,7 @@ sequenceDiagram
 
 | Decision | Status | Record |
 | --- | --- | --- |
-| DAQ and CAN programs keep 30 s of what they've sent and re-send it after a drop, so short drops lose nothing. RLCS, simulated sources and the Omnibus adapter send live data only, and count what they miss (acked delivery with a 30 s backfill) | Decided | [ADR-018](10-decisions.md#adr-018-delivery-and-identity) |
+| DAQ and CAN programs keep 30 s of what they've sent and re-send it after a drop, so short drops lose nothing. Simulated sources and the Omnibus adapter send live data only, and count what they miss (acked delivery with a 30 s backfill) | Decided | [ADR-018](10-decisions.md#adr-018-delivery-and-identity) |
 | The server keeps 30 s for each laptop's live views and recorder too, and late data fills in screens and history (one backfill definition for both legs) | Decided | [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs) |
 | Each program run and each server start has its own ID, so a restart is never mistaken for a reconnect (`instance_id`, `boot_id`, `sequence`) | Decided | [ADR-018](10-decisions.md#adr-018-delivery-and-identity) |
 | Reconnecting to the server retries quickly (0.5 s, growing to every 5 s); reopening hardware retries from 1 s, growing to every 10 s (two reconnect policies) | Decided | OQ-23 in [§12.7](12-open-questions.md#127-settled-on-29-november-2026); [§7.9](07-source-runtime.md#79-backoff-and-link-state) |
@@ -945,8 +940,8 @@ sequenceDiagram
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-009](10-decisions.md#adr-009-one-versioned-contract-hello-first), [ADR-013](10-decisions.md#adr-013-loss-counting-and-gaps), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-020](10-decisions.md#adr-020-commands), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-039](10-decisions.md#adr-039-recent-history-and-persisted-latest-values), [ADR-040](10-decisions.md#adr-040-diagnostic-logs-shipped-to-the-server), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
-- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§4.7](04-walkthrough.md#47-mission-control-loses-the-pad), [§4.8](04-walkthrough.md#48-the-server-restarts), [§5.6](05-wire-contract.md#56-components-api), [§5.9](05-wire-contract.md#59-recording), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§5.16](05-wire-contract.md#516-backfill), [§5.17](05-wire-contract.md#517-restarts), [§7.9](07-source-runtime.md#79-backoff-and-link-state)
+- **Decisions:** [ADR-009](10-decisions.md#adr-009-one-versioned-contract-hello-first), [ADR-013](10-decisions.md#adr-013-loss-counting-and-gaps), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-020](10-decisions.md#adr-020-commands), [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-039](10-decisions.md#adr-039-recent-history-and-persisted-latest-values), [ADR-040](10-decisions.md#adr-040-diagnostic-logs-shipped-to-the-server), [ADR-048](10-decisions.md#adr-048-backfill-one-definition-for-both-legs)
+- **Related sections:** [§2.5](02-terms.md#25-delivery-and-identity), [§4.6](04-walkthrough.md#46-mission-control-loses-the-pad), [§4.7](04-walkthrough.md#47-the-server-restarts), [§5.6](05-wire-contract.md#56-components-api), [§5.9](05-wire-contract.md#59-recording), [§5.10](05-wire-contract.md#510-commands-arming-and-raw-can), [§5.16](05-wire-contract.md#516-backfill), [§5.17](05-wire-contract.md#517-restarts), [§7.9](07-source-runtime.md#79-backoff-and-link-state)
 - **Tracker issues:** [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender (acks, backfill); [#176](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/176) Server acks and backfill routing; [#65](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/65) Telemetry Service; [#66](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/66) Command Service
 - **Code (universe):** [`areas/apps/orion/internal/delivery/doc.go`](/areas/apps/orion/internal/delivery/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/server/doc.go`](/areas/apps/orion/internal/server/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/backoff/doc.go`](/areas/apps/orion/internal/backoff/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go)
 <!-- refs:end -->
@@ -967,7 +962,7 @@ sequenceDiagram
 | [ORN-SW-04](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Each node's health from Mission Control, in one check | One command shows every computer and program (`orion-ctl status`) | [ADR-043](10-decisions.md#adr-043-node-status-and-offline-releases) |
 | [ORN-SW-05](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Install and start Orion and the Launch App from one plain-language guide | *Partly met:* a start guide is planned in the deployment work; the 15-minute target is still to agree | [ADR-024](10-decisions.md#adr-024-deployment) |
 | [ORN-SW-06](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Deploy, update and roll back on the pad computer without internet | Old releases are kept, installs come from an offline bundle, and rollback is one command | [ADR-043](10-decisions.md#adr-043-node-status-and-offline-releases) |
-| [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | No path in operations to the actuators RLCS controls | The settings check rejects any setup that could command them in operations | [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-025](10-decisions.md#adr-025-configuration) |
+| [ORN-SAFE-06](appendix-c-requirements.md#vehicle-and-pad-safety-the-vehicle-as-stakeholder) | No path in operations to the actuators RLCS controls | The settings check rejects any setup that could command them in operations | [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-025](10-decisions.md#adr-025-configuration) |
 
 **Example scenario: A typo, then a bad update at the launch site**
 
@@ -993,7 +988,6 @@ flowchart TB
   end
   subgraph MC["Mission Control laptop"]
     BE["Launch App backend"] --> P1["orion can (can-ltt-N)"]
-    BE --> P2["orion rlcs"]
     BE --> P3["orion logger"]
     BE --> P4["local orion server (local mode only)"]
   end
@@ -1003,17 +997,17 @@ flowchart TB
 
 - **One TOML config file per process,** checked with `--verify-config` before start.
 - **On the EGSE PC:** systemd (`orion.target` and one templated unit per process, `orion@<role>-<id>`), the `orion-ctl` script, and releases installed by an offline Ansible bundle.
-- **On Mission Control laptops:** the Launch App backend, which starts and supervises the local processes (LTT sources, the RLCS source, its Logger and, in local mode, its local server).
+- **On Mission Control laptops:** the Launch App backend, which starts and supervises the local processes (LTT sources, its Logger and, in local mode, its local server).
 
 **Key contracts:**
 
 1. **Config:** one TOML file per process, with `config_version` and strict keys, so a typo fails the check ([§6.2](06-configuration.md#62-rules-for-every-file)) [ADR-025].
 2. **Check before start:** `--verify-config` checks a file without hardware, and the supervisor runs it before every start ([§6.1](06-configuration.md#61-command-line)) [ADR-002, ADR-025].
 3. **One lifecycle for every role:** the same exit codes (`0` clean and `1` runtime failure, restarted, like any other code, including Go's `2` after a crash; `78` config error, never restarted), shutdown and readiness ([§7.14](07-source-runtime.md#714-lifecycle)) [ADR-028].
-4. **Supervision:** systemd restarts a failed process on its own, without touching the others, and never gives up on it (a growing delay, no start limit), as Omnibus's Docker setup never gives up; `orion-ctl` runs the whole set and shows every node ([§6.16](06-configuration.md#616-deployment-and-supervision)) [ADR-024, ADR-043].
+4. **Supervision:** systemd restarts a failed process on its own, without touching the others, and never gives up on it (a growing delay, no start limit), as Omnibus's Docker setup never gives up; `orion-ctl` runs the whole set and shows every node ([§6.15](06-configuration.md#615-deployment-and-supervision)) [ADR-024, ADR-043].
 5. **Offline releases:** old releases stay on the EGSE PC, so a bad update is undone on site without internet [ADR-043].
 
-**Integration contracts:** the command line and every config file are in [chapter 6](06-configuration.md); the units, the target and `orion-ctl` in [§6.16](06-configuration.md#616-deployment-and-supervision); Mission Control supervision in [§9.5](09-clients.md#95-launch-app-backend).
+**Integration contracts:** the command line and every config file are in [chapter 6](06-configuration.md); the units, the target and `orion-ctl` in [§6.15](06-configuration.md#615-deployment-and-supervision); Mission Control supervision in [§9.5](09-clients.md#95-launch-app-backend).
 
 **Decisions:**
 
@@ -1030,7 +1024,7 @@ flowchart TB
 **References**
 
 - **Decisions:** [ADR-002](10-decisions.md#adr-002-one-binary-the-role-is-a-subcommand), [ADR-003](10-decisions.md#adr-003-one-source-per-process), [ADR-007](10-decisions.md#adr-007-launch-app-a-dumb-electron-app-with-a-bundled-go-backend), [ADR-019](10-decisions.md#adr-019-recording-and-replay), [ADR-024](10-decisions.md#adr-024-deployment), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-028](10-decisions.md#adr-028-lifecycle-and-diagnostic-logs), [ADR-038](10-decisions.md#adr-038-transmitted-frames-are-logged), [ADR-043](10-decisions.md#adr-043-node-status-and-offline-releases)
-- **Related sections:** [§6.1](06-configuration.md#61-command-line), [§6.2](06-configuration.md#62-rules-for-every-file), [§6.4](06-configuration.md#64-orion-every-source-the-omnibus-adapter-the-logger-and-replay), [§6.6](06-configuration.md#66-can-source-orion-can), [§6.16](06-configuration.md#616-deployment-and-supervision), [§7.13](07-source-runtime.md#713-config-toolkit), [§7.14](07-source-runtime.md#714-lifecycle), [§9.5](09-clients.md#95-launch-app-backend), [§12.2](12-open-questions.md#122-considering)
+- **Related sections:** [§6.1](06-configuration.md#61-command-line), [§6.2](06-configuration.md#62-rules-for-every-file), [§6.4](06-configuration.md#64-orion-every-source-the-omnibus-adapter-the-logger-and-replay), [§6.6](06-configuration.md#66-can-source-orion-can), [§6.15](06-configuration.md#615-deployment-and-supervision), [§7.13](07-source-runtime.md#713-config-toolkit), [§7.14](07-source-runtime.md#714-lifecycle), [§9.5](09-clients.md#95-launch-app-backend), [§12.2](12-open-questions.md#122-considering)
 - **Tracker issues:** [#62](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/62) Deployment; [#174](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/174) Config loader; [#87](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/87) Repository Setup; [#92](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/92) DAQ config
 - **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go), [`areas/apps/orion/internal/config/config.go`](/areas/apps/orion/internal/config/config.go), [`areas/apps/orion/internal/canbridge/config.go`](/areas/apps/orion/internal/canbridge/config.go), [`areas/apps/orion/configs/bench.toml`](/areas/apps/orion/configs/bench.toml), [`areas/apps/orion/docs/stack.md`](/areas/apps/orion/docs/stack.md), [`areas/apps/orion/internal/component/doc.go`](/areas/apps/orion/internal/component/doc.go) (doc.go placeholder)
 <!-- refs:end -->
@@ -1061,7 +1055,7 @@ Before DAQ moves to Orion, Omnibus's own LabJack source keeps streaming exactly 
 ```mermaid
 flowchart LR
   HW[Hardware] --> OMB[Omnibus stack, unchanged]
-  OMB -->|ZMQ: DAQ/ljm, CAN/Parsley, RLCS| AD[orion omnibus]
+  OMB -->|ZMQ: DAQ/ljm, CAN/Parsley| AD[orion omnibus]
   AD -->|one component per mirrored source| SRV[Orion Server]
   SRV -->|commands via omnibus-can-…| AD
   AD -->|CAN/Commands| OMB
@@ -1086,7 +1080,7 @@ flowchart LR
 **Integration contracts:**
 
 - **Omnibus side:** subscribes to every Omnibus channel over ZMQ; publishes `CAN/Commands`.
-- **Orion side:** `ComponentService`, like any source ([§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus)).
+- **Orion side:** `ComponentService`, like any source ([§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus)).
 
 **Decisions:**
 
@@ -1100,8 +1094,8 @@ flowchart LR
 <!-- refs:start -->
 **References**
 
-- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-is-read-only-in-orion-rlcs-owned-actuators-refused-in-ops), [ADR-016](10-decisions.md#adr-016-catalog-names), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
-- **Related sections:** [§6.14](06-configuration.md#614-omnibus-adapter-orion-omnibus), [§8.6](08-sources.md#86-omnibus-adapter-orion-omnibus), [§8.6.1](08-sources.md#861-mapping), [§8.6.2](08-sources.md#862-rules), [§8.6.3](08-sources.md#863-migration-stages)
+- **Decisions:** [ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [ADR-016](10-decisions.md#adr-016-catalog-names), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-042](10-decisions.md#adr-042-raw-and-scripted-sends-are-test-only), [ADR-044](10-decisions.md#adr-044-the-omnibus-adapter), [ADR-047](10-decisions.md#adr-047-the-app-sets-the-can-priority-the-can-source-sends-it-as-given)
+- **Related sections:** [§6.13](06-configuration.md#613-omnibus-adapter-orion-omnibus), [§8.5](08-sources.md#85-omnibus-adapter-orion-omnibus), [§8.5.1](08-sources.md#851-mapping), [§8.5.2](08-sources.md#852-rules), [§8.5.3](08-sources.md#853-migration-stages)
 - **Tracker issues:** [#61](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/61) Omnibus Adapter; [#54](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/54) Adaptation and Migration; [#63](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/63) Migration Tools and Fallback; [#64](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/64) Adapted Module Testing
 - **Code (universe):** [`areas/apps/orion/cmd/orion/main.go`](/areas/apps/orion/cmd/orion/main.go) (role stub), [`areas/apps/omnibus/src/sources/parsley/main.py`](/areas/apps/omnibus/src/sources/parsley/main.py) (Omnibus reference), [`areas/apps/omnibus/src/sources/ljm/main.py`](/areas/apps/omnibus/src/sources/ljm/main.py) (Omnibus reference)
 <!-- refs:end -->
@@ -1115,7 +1109,7 @@ flowchart LR
 | Requirement | What it asks for | What Orion does | Decision record |
 | --- | --- | --- | --- |
 | [ORN-SW-01](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | A CAN message change reaches every app without hand-editing; bad messages reported, never a crash | Decoding comes from the shared RocketCAN definitions; a message that can't be read is counted and skipped | [ADR-030](10-decisions.md#adr-030-parsley), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime) |
-| [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Simulated DAQ, CAN, LTT and RLCS sources with injectable faults | Built-in simulated sources, with one set of switchable faults | [ADR-027](10-decisions.md#adr-027-mocks) |
+| [ORN-SW-08](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Simulated DAQ, CAN, LTT and RLCS sources with injectable faults | Built-in simulated DAQ, CAN and LTT sources, with one set of switchable faults; there's no RLCS source to simulate in v1 | [ADR-027](10-decisions.md#adr-027-mocks) |
 | [ORN-SW-09](appendix-c-requirements.md#software-maintainers-and-on-site-software-engineer) | Branch coverage of 85% or more, and 100% on command encoding and routing | Measured in CI with a branch-coverage tool | [ADR-033](10-decisions.md#adr-033-code-conventions) |
 | [ORN-TIME-01](appendix-c-requirements.md#timing-across-devices) | Timestamps with 1 ms resolution or better on Windows, macOS and Linux | One shared clock for every source | [ADR-014](10-decisions.md#adr-014-time-fields-and-clocks) |
 | [LA-SW-01](appendix-c-requirements.md#software-maintainers) | Every display module testable with fixture data and no Orion | Recorded simulated output can serve as fixture data | [ADR-027](10-decisions.md#adr-027-mocks) |
@@ -1155,7 +1149,7 @@ flowchart LR
 3. Fake, mock and replay data are marked `SIMULATED`, and an ops server refuses all three [ADR-027].
 4. Coverage is measured as branch coverage in CI: 85% overall, 100% on command-encoding and command-routing paths [ADR-033].
 
-**Integration contracts:** the driver interface and every runtime part are in [chapter 7](07-source-runtime.md); mock scenarios are in [§6.12](06-configuration.md#612-mock-scenarios-any-mock-source).
+**Integration contracts:** the driver interface and every runtime part are in [chapter 7](07-source-runtime.md); mock scenarios are in [§6.11](06-configuration.md#611-mock-scenarios-any-mock-source).
 
 **Decisions:**
 
@@ -1170,7 +1164,7 @@ flowchart LR
 **References**
 
 - **Decisions:** [ADR-014](10-decisions.md#adr-014-time-fields-and-clocks), [ADR-015](10-decisions.md#adr-015-one-health-core-and-state-rules), [ADR-017](10-decisions.md#adr-017-staleness-defaults), [ADR-018](10-decisions.md#adr-018-delivery-and-identity), [ADR-025](10-decisions.md#adr-025-configuration), [ADR-026](10-decisions.md#adr-026-the-shared-source-runtime), [ADR-027](10-decisions.md#adr-027-mocks), [ADR-028](10-decisions.md#adr-028-lifecycle-and-diagnostic-logs), [ADR-030](10-decisions.md#adr-030-parsley), [ADR-033](10-decisions.md#adr-033-code-conventions)
-- **Related sections:** [§6.12](06-configuration.md#612-mock-scenarios-any-mock-source), [§7.1](07-source-runtime.md#71-what-the-runtime-does), [§7.16](07-source-runtime.md#716-mocks-and-faults)
+- **Related sections:** [§6.11](06-configuration.md#611-mock-scenarios-any-mock-source), [§7.1](07-source-runtime.md#71-what-the-runtime-does), [§7.16](07-source-runtime.md#716-mocks-and-faults)
 - **Tracker issues:** [#87](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/87) Repository Setup (runtime placeholders); [#175](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/175) Source sender (internal/delivery); [#142](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/142) CAN mock hardware; [#110](https://github.com/waterloo-rocketry/2026-2027-software-issues/issues/110) Parsley-go
 - **Code (universe):** [`areas/apps/orion/internal/component/doc.go`](/areas/apps/orion/internal/component/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/clock/doc.go`](/areas/apps/orion/internal/clock/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/backoff/doc.go`](/areas/apps/orion/internal/backoff/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/queue/doc.go`](/areas/apps/orion/internal/queue/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/console/doc.go`](/areas/apps/orion/internal/console/doc.go) (doc.go placeholder), [`areas/apps/orion/internal/mockfault/doc.go`](/areas/apps/orion/internal/mockfault/doc.go) (doc.go placeholder), [`areas/sw_libs/parsley-go/types.go`](/areas/sw_libs/parsley-go/types.go)
 <!-- refs:end -->

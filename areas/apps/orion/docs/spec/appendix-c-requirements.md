@@ -9,6 +9,7 @@ This appendix is a copy of the **Orion and Launch App requirements draft** (a dr
 
 - **How each requirement is met:** [chapter 11](11-requirements.md) traces every row to the sections and decisions of this specification.
 - **Precedence:** where this specification conflicts with a requirement, the requirement wins and the specification changes to match [ADR-034]. Numbers marked "proposed" are used as given until the owning subsystem agrees others [ADR-046].
+- **Not in v1.0:** RLCS doesn't go through Orion in v1.0, so Orion has no RLCS source ([ADR-006](10-decisions.md#adr-006-rlcs-owned-actuators-are-refused-in-ops), [§12.3](12-open-questions.md#123-deferred)). ORN-RLCS-01, the simulated RLCS source in ORN-SW-08 and "RLCS receiving" in LA-ALL-04 are therefore left for a later version. Their text below is unchanged; [chapter 11](11-requirements.md) marks them. The RLCS safety requirements (ORN-SAFE-03, ORN-SAFE-06, ORN-SAFE-07) still apply in full.
 - **Where the original lives:** the requirements page is maintained by its author on Notion. If this copy and that page differ, the page wins; update this copy.
 
 ---
@@ -284,4 +285,4 @@ Bench mode replaces the avionics testing app and the CAN-debug use of Omnibus da
 | Third-party altimeters with their own apps | Not in v1. | Deferred | [§12.3](12-open-questions.md#123-deferred) |
 | Who may command when several operators are connected; locks | The author suggested a lock, such as an `AcquireCommandPermission` call and a screen that tells every server who may command a given setup. **The team decided on no control locks in v1** (meeting, 26 November 2026): the event journal shows every command and sender to every station, and critical operations need the operator's arm. Revisit after v1 if operators ask; a lock call would be a new, additive RPC. | Decided (no locks in v1); the lock idea is Deferred | [ADR-037](10-decisions.md#adr-037-the-server-event-journal-and-shared-zero-offsets), [§12.3](12-open-questions.md#123-deferred) |
 
-**Correction to a source citation:** ORN-LOG-02 cites GH #138 and #141 as its source. Replay through the same API as live data is GH #72 (the Orion Replay Service); #141 is the task for the CAN-only `file:` link (replaying a `.canlog`). The requirement text is unchanged. See [§8.5](08-sources.md#85-replay-orion-replay) and [ADR-019](10-decisions.md#adr-019-recording-and-replay).
+**Correction to a source citation:** ORN-LOG-02 cites GH #138 and #141 as its source. Replay through the same API as live data is GH #72 (the Orion Replay Service); #141 is the task for the CAN-only `file:` link (replaying a `.canlog`). The requirement text is unchanged. See [§8.4](08-sources.md#84-replay-orion-replay) and [ADR-019](10-decisions.md#adr-019-recording-and-replay).

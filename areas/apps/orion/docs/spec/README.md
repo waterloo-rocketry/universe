@@ -26,7 +26,7 @@ It replaces the interface draft, the CAN Bridge schema draft and the DAQ Source 
 4. **Status labels.** Every decision is **Decided**, **Considering** (proposal, not agreed), **Deferred** (deliberately not in v1) or **Open** (on the agenda; `OQ-n` in [chapter 12](12-open-questions.md)). A rule that depends on an open question is marked *Provisional (OQ-n)*.
 5. **Definitions.** Every term is defined in [chapter 2](02-terms.md) before it is used, and set in **bold** where it is defined.
 6. **Schema and code in every chapter.** Each wire-contract section shows the verbatim `.proto` definitions it describes. Wherever a part is explained, an *Example (illustrative)* shows how it is built and how it is used, the same way the tracker issues do (issues will link to these sections). Non-normative material is labelled *Note* or *Example*. Examples and code sketches are illustrative: they show how the parts are meant to be built and used. Their exact names are not part of the contract unless they also appear in the `.proto` files or a rule.
-7. **The wire schema.** The draft `.proto` files are the source of truth for message shapes, and [chapter 5](05-wire-contract.md) gives their meaning. They compiled with `buf build` and passed `buf lint` (STANDARD) on 29 November 2026, with the buf version pinned in `areas/apis/orion`. The 30 November changes were checked for undefined types and duplicate field numbers and names, but **not compiled with buf yet**. See "Where it lives" above.
+7. **The wire schema.** The draft `.proto` files are the source of truth for message shapes, and [chapter 5](05-wire-contract.md) gives their meaning. They compiled with `buf build` and passed `buf lint` (STANDARD) on 30 November 2026, with the buf version pinned in `areas/apis/orion`. See "Where it lives" above.
 8. **Requirements.** IDs such as `ORN-SAFE-01` and `LA-TEL-02` refer to the Orion and Launch App requirements draft, copied in [Appendix C](appendix-c-requirements.md). That draft is what this specification answers. `US-1` to `US-5` are the team lead's five user stories, which are examples taken from it ([§1.4](01-introduction.md#14-requirements-this-specification-answers)).
 9. **Guiding rules.** Where this specification conflicts with the requirements draft, **the requirement wins**. Where earlier drafts disagreed about how operations work, v1 keeps what **Omnibus** does today, unless a decision or requirement says otherwise.
 
@@ -41,7 +41,7 @@ It replaces the interface draft, the CAN Bridge schema draft and the DAQ Source 
 | [5](05-wire-contract.md) | Wire contract: conventions, every message and field, services, counters, queues, errors | Draft |
 | [6](06-configuration.md) | Command line and configuration, per role, with the typed shape of every file | Draft |
 | [7](07-source-runtime.md) | The shared source runtime, with sample code | Draft |
-| [8](08-sources.md) | Sources: CAN, DAQ, RLCS, fake, replay | Draft |
+| [8](08-sources.md) | Sources: CAN, DAQ, fake, replay | Draft |
 | [9](09-clients.md) | Sinks and clients: Logger, Launch App backend, DAQms, Data Studio, with sample code | Draft |
 | [10](10-decisions.md) | Decision records (ADR-001 onwards) | Draft |
 | [11](11-requirements.md) | Requirements traceability, and review notes on the requirements draft | Draft |

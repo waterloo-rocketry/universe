@@ -1,0 +1,25 @@
+name: Run Unit Tests
+
+on:
+  pull_request:
+    paths: ["areas/dev_tools/gen-parsley/**"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: areas/dev_tools/gen-parsley
+
+jobs:
+  unit-tests:
+    name: gen-parsley unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+        with:
+          working-directory: areas/dev_tools/gen-parsley
+          cache-dependency-glob: areas/dev_tools/gen-parsley/uv.lock
+      - name: Run unit tests
+        run: uv run --locked pytest

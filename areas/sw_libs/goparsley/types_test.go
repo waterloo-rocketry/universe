@@ -1,4 +1,4 @@
-package parsley
+package goparsley
 
 import (
 	"errors"

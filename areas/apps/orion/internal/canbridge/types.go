@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Value is one decoded value. Will becomes parsley.Value once Parsley-go's are done shared types land.
+// Value is one decoded value. Will becomes goparsley.Value once GoParsley's are done shared types land.
 type Value = any
 
 // Link is where the bridge reads bytes from and writes bytes to.

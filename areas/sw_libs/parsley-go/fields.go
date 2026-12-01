@@ -55,8 +55,8 @@ func putInt(b []byte, v int64) error {
 
 func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 	// early return safe guard: make sure b is longer than what it claims to be
-	if cap(b) < f.base().Bytes {
-		return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, cap(b))}
+	if len(b) < f.base().Bytes {
+		return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
 	}
 
 	switch t := f.(type) {

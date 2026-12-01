@@ -51,8 +51,8 @@ def _run_tsc(node: str, tsc: Path, root: Path) -> subprocess.CompletedProcess[st
         raise ValidationError(f"Could not launch Node.js at '{node}' ({exc}).") from exc
 
 
-def validate_typescript(out_dir: Path) -> str | None:
-    """Run the parsley-ts type check with the generated files and return the compiler version."""
+def validate_typescript(out_dir: Path) -> str:
+    """Run the parsley-ts type check with the generated files and return a success message."""
     files = [out_dir / name for name in GENERATED_FILES]
     missing = [str(file) for file in files if not file.is_file()]
     if missing:
@@ -99,11 +99,9 @@ def validate_typescript(out_dir: Path) -> str | None:
     try:
         metadata = json.loads((typescript / "package.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
+        metadata = None
     version = metadata.get("version") if isinstance(metadata, dict) else None
 
     if isinstance(version, str):
         return f"type-check passed (TypeScript {version})"
-    else:
-        return "TypeScript type-check passed"
-
+    return "TypeScript type-check passed"

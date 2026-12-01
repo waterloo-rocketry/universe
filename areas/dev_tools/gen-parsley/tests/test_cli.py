@@ -66,12 +66,12 @@ def test_cli_validate_success(tmp_path, monkeypatch, capsys):
     schema.write_text(ROCKETCAN_YAML, encoding='utf-8')
     monkeypatch.setattr(cli, 'available_targets', lambda: ['ts'])
     from gen_parsley.gen_ts.generator import Generator
-    monkeypatch.setattr(Generator, 'validate', lambda self: '5.9.3')
+    validation_message = 'validator output from test'
+    monkeypatch.setattr(Generator, 'validate', lambda self: validation_message)
     monkeypatch.setattr(sys, 'argv', ['gen-parsley', str(schema), '-t', 'ts', '-o', str(tmp_path), '--validate'])
     cli.main()
     out = capsys.readouterr().out
-    assert 'type-check passed' in out
-    assert '5.9.3' in out
+    assert validation_message in out.splitlines()
 
 
 def test_cli_validate_failure_exits_nonzero_and_leaves_files(tmp_path, monkeypatch, capsys):

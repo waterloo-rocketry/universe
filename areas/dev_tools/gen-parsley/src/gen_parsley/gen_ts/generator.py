@@ -17,6 +17,6 @@ class Generator:
         for name, text in files.items():
             (self.out_dir / name).write_text(text, encoding="utf-8", newline="\n")
 
-    def validate(self) -> str | None:
-        """Type-check the generated files as part of parsley-ts."""
+    def validate(self) -> str:
+        """Type-check the generated files as part of parsley-ts and return a success message."""
         return validate.validate_typescript(self.out_dir)

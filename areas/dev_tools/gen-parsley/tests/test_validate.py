@@ -75,8 +75,11 @@ def test_validate_missing_typescript(validation_paths):
         validate.validate_typescript(out_dir)
 
 
-def test_validate_runs_tsc_in_temporary_project(validation_paths, monkeypatch):
+@pytest.mark.parametrize("version_available", [True, False])
+def test_validate_runs_tsc_in_temporary_project(validation_paths, monkeypatch, version_available):
     project, out_dir = validation_paths
+    if not version_available:
+        (project / "node_modules/typescript/package.json").unlink()
 
     def run(args, *, cwd, **kwargs):
         assert args == [
@@ -93,7 +96,9 @@ def test_validate_runs_tsc_in_temporary_project(validation_paths, monkeypatch):
         return subprocess.CompletedProcess(args, 0, "", "")
 
     monkeypatch.setattr(validate.subprocess, "run", run)
-    assert validate.validate_typescript(out_dir) == "5.9.3"
+    message = validate.validate_typescript(out_dir)
+    assert isinstance(message, str) and message.strip()
+    assert ("5.9.3" in message) == version_available
     assert (project / "src/messageDefs.ts").read_text(encoding="utf-8") == "original\n"
     assert not list(project.glob("gen-parsley-*"))
 

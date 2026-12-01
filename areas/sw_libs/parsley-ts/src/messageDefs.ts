@@ -1,3 +1,5 @@
+// Auto generated file, do not edit directly
+
 /*
 RocketCAN message definitions.
 
@@ -14,39 +16,38 @@ import { BitString } from './bitString.js'
 import { ASCII, Bitfield, Enum, Numeric } from './fields.js'
 import type { Field } from './fields.js'
 import {
+    msg_type,
+    prio,
+    board_type,
+    board_inst,
     actuator_id,
     actuator_state,
-    alt_arm_state,
     altimeter_id,
+    alt_arm_state,
     analog_sensor_id,
-    board_error_bitfield_offset,
-    board_inst_id,
-    board_type_id,
-    canards_health_severity,
-    canards_module_error_bitfield_offset,
-    canards_module_id,
     dem_2d_sensor_id,
     dem_3d_sensor_id,
-    msg_prio,
-    msg_type,
+    canards_health_severity,
+    canards_module_id,
+    board_error_bitfield_offset,
+    canards_module_error_bitfield_offset,
 } from './messageTypes.js'
 
 // SID-level field constants (shared, not per-msg-type)
-
-export const MESSAGE_PRIO     = new Enum('msg_prio', 2, msg_prio)
-export const MESSAGE_TYPE     = new Enum('msg_type', 7, msg_type)
-export const BOARD_TYPE_ID    = new Enum('board_type_id', 6, board_type_id)
-export const BOARD_INST_ID    = new Enum('board_inst_id', 6, board_inst_id)
-export const MESSAGE_METADATA = new Numeric('msg_metadata', 8)
+export const PRIO = new Enum('prio', 2, prio)
+export const MESSAGE_TYPE = new Enum('message_type', 7, msg_type)
+export const BOARD_TYPE = new Enum('board_type', 6, board_type)
+export const BOARD_INST = new Enum('board_inst', 6, board_inst)
+export const METADATA = new Numeric('metadata', 8)
 export const MESSAGE_SID_LEN =
-    MESSAGE_PRIO.length +
+    PRIO.length +
     MESSAGE_TYPE.length +
-    BOARD_TYPE_ID.length +
-    BOARD_INST_ID.length +
-    MESSAGE_METADATA.length
+    BOARD_TYPE.length +
+    BOARD_INST.length +
+    METADATA.length
 
-// Shared payload field: 16-bit millisecond timestamp, scaled to seconds.
-export const TIMESTAMP_2 = new Numeric('time', 16, 1 / 1000, false, true, 's')
+// Shared payload fields
+export const MSG_FIELD_TIMESTAMP = new Numeric('time', 16, 1 / 1000, false, true, 's')
 
 // wire layout of one msg_type: ordered payload fields plus the field used to decode SID metadata
 export interface MessageSchema<
@@ -58,17 +59,17 @@ export interface MessageSchema<
 }
 
 // overloads for defineMessage because metadataField is optional.
-// protects against specifying an M that does not match the default MESSAGE_METADATA
+// protects against specifying an M that does not match the default METADATA
 export function defineMessage<const F extends readonly Field[]>(
     fields: F,
-): MessageSchema<F, typeof MESSAGE_METADATA>
+): MessageSchema<F, typeof METADATA>
 export function defineMessage<const F extends readonly Field[], M extends Field>(
     fields: F,
     metadataField: M,
 ): MessageSchema<F, M>
 export function defineMessage(
     fields: readonly Field[],
-    metadataField: Field = MESSAGE_METADATA,
+    metadataField: Field = METADATA,
 ): MessageSchema {
     return { fields, metadataField }
 }
@@ -90,157 +91,162 @@ export function decodeMessage<F extends readonly Field[]>(
     return data as PayloadOf<F>
 }
 
-// One schema per msg_type (24 total: UNDEFINED + 23 real types)
+// One schema per msg_type
 
-export const UNDEFINED = defineMessage([])
+export const UNDEFINED = defineMessage([
+    MSG_FIELD_TIMESTAMP,
+])
 
 export const GENERAL_BOARD_STATUS = defineMessage([
-    TIMESTAMP_2,
+    MSG_FIELD_TIMESTAMP,
     new Bitfield('board_error_bitfield', 32, 'E_NOMINAL', board_error_bitfield_offset),
 ])
 
 export const RESET_CMD = defineMessage([
-    TIMESTAMP_2,
-    new Enum('target_board_type_id', 8, board_type_id),
-    new Enum('target_board_inst_id', 8, board_inst_id),
+    MSG_FIELD_TIMESTAMP,
+    new Enum('target_board_type_id', 8, board_type),
+    new Enum('target_board_inst_id', 8, board_inst),
 ])
 
 export const DEBUG_RAW = defineMessage([
-    TIMESTAMP_2,
-    new ASCII('string', 48),
+    MSG_FIELD_TIMESTAMP,
+    new ASCII('raw_data', 48),
 ])
 
 export const CONFIG_SET = defineMessage([
-    TIMESTAMP_2,
-    new Enum('target_board_type_id', 8, board_type_id),
-    new Enum('target_board_inst_id', 8, board_inst_id),
-    new Numeric('config_id', 16),
-    new Numeric('config_value', 16),
+    MSG_FIELD_TIMESTAMP,
+    new Enum('target_board_type_id', 8, board_type),
+    new Enum('target_board_inst_id', 8, board_inst),
+    new Numeric('config_id', 16, 1, false),
+    new Numeric('config_value', 16, 1, false),
 ])
 
 export const CONFIG_STATUS = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('config_id', 16),
-    new Numeric('config_value', 16),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('config_id', 16, 1, false),
+    new Numeric('config_value', 16, 1, false),
 ])
 
 export const ACTUATOR_CMD = defineMessage([
-    TIMESTAMP_2,
-    new Enum('cmd_state', 8, actuator_state),
-], new Enum('msg_metadata', 8, actuator_id))
+    MSG_FIELD_TIMESTAMP,
+    new Enum('actuator_cmd_state', 8, actuator_state),
+], new Enum('actuator_id', 8, actuator_id))
 
 export const ACTUATOR_STATUS = defineMessage([
-    TIMESTAMP_2,
-    new Enum('cmd_state', 8, actuator_state),
-    new Enum('curr_state', 8, actuator_state),
-], new Enum('msg_metadata', 8, actuator_id))
+    MSG_FIELD_TIMESTAMP,
+    new Enum('actuator_cmd_state', 8, actuator_state),
+    new Enum('actuator_curr_state', 8, actuator_state),
+], new Enum('actuator_id', 8, actuator_id))
 
 export const ALT_ARM_CMD = defineMessage([
-    TIMESTAMP_2,
+    MSG_FIELD_TIMESTAMP,
     new Enum('alt_arm_state', 8, alt_arm_state),
-], new Enum('msg_metadata', 8, altimeter_id))
+], new Enum('alt_id', 8, altimeter_id))
 
 export const ALT_ARM_STATUS = defineMessage([
-    TIMESTAMP_2,
+    MSG_FIELD_TIMESTAMP,
     new Enum('alt_arm_state', 8, alt_arm_state),
-    new Numeric('drogue_v', 16),
-    new Numeric('main_v', 16),
-], new Enum('msg_metadata', 8, altimeter_id))
+    new Numeric('drogue_v', 16, 1, false),
+    new Numeric('main_v', 16, 1, false),
+], new Enum('alt_id', 8, altimeter_id))
 
 export const SENSOR_ANALOG16 = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('value', 16),
-], new Enum('msg_metadata', 8, analog_sensor_id))
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('value', 16, 1, false),
+], new Enum('sensor_id', 8, analog_sensor_id))
 
 export const SENSOR_ANALOG32 = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('value', 32),
-], new Enum('msg_metadata', 8, analog_sensor_id))
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('value', 32, 1, false),
+], new Enum('sensor_id', 8, analog_sensor_id))
 
 export const SENSOR_2D_ANALOG24 = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('value_x', 24),
-    new Numeric('value_y', 24),
-], new Enum('msg_metadata', 8, dem_2d_sensor_id))
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('value_x', 24, 1, false),
+    new Numeric('value_y', 24, 1, false),
+], new Enum('sensor_id', 8, dem_2d_sensor_id))
 
 export const SENSOR_3D_ANALOG16 = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('value_x', 16),
-    new Numeric('value_y', 16),
-    new Numeric('value_z', 16),
-], new Enum('msg_metadata', 8, dem_3d_sensor_id))
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('value_x', 16, 1, false),
+    new Numeric('value_y', 16, 1, false),
+    new Numeric('value_z', 16, 1, false),
+], new Enum('sensor_id', 8, dem_3d_sensor_id))
 
 export const GPS_TIMESTAMP = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('hrs', 8),
-    new Numeric('mins', 8),
-    new Numeric('secs', 8),
-    new Numeric('dsecs', 8),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('utc_hours', 8, 1, false),
+    new Numeric('utc_minutes', 8, 1, false),
+    new Numeric('utc_seconds', 8, 1, false),
+    new Numeric('utc_dseconds', 8, 1, false),
 ])
 
 export const GPS_LATITUDE = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('degs', 8),
-    new Numeric('mins', 8),
-    new Numeric('dmins', 16),
-    new ASCII('direction', 8),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('degrees', 8, 1, false),
+    new Numeric('minutes', 8, 1, false),
+    new Numeric('dminutes_h', 16, 1, false),
+    new ASCII('dir_ns', 8),
 ])
 
 export const GPS_LONGITUDE = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('degs', 8),
-    new Numeric('mins', 8),
-    new Numeric('dmins', 16),
-    new ASCII('direction', 8),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('degrees', 8, 1, false),
+    new Numeric('minutes', 8, 1, false),
+    new Numeric('dminutes_h', 16, 1, false),
+    new ASCII('dir_ew', 8),
 ])
 
 export const GPS_ALTITUDE = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('altitude', 32),
-    new Numeric('daltitude', 8),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('alt', 32, 1, false),
+    new Numeric('dalt', 8, 1, false),
 ])
 
 export const GPS_INFO = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('num_sats', 8),
-    new Numeric('quality', 8),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('num_sat', 8, 1, false),
+    new Numeric('quality', 8, 1, false),
 ])
 
 export const STREAM_STATUS = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('total_size', 24),
-    new Numeric('tx_size', 24),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('total_size', 24, 1, false),
+    new Numeric('tx_size', 24, 1, false),
 ])
 
-// Metadata is SEQ_ID (numeric per docs); uses default MESSAGE_METADATA.
 export const STREAM_DATA = defineMessage([
-    TIMESTAMP_2,
+    MSG_FIELD_TIMESTAMP,
     new ASCII('data', 48),
-])
+], new Numeric('seq_id', 8, 1, false))
 
 export const STREAM_RETRY = defineMessage([
-    TIMESTAMP_2,
-])
+    MSG_FIELD_TIMESTAMP,
+], new Numeric('seq_id', 8, 1, false))
 
 export const TELEMETRY_INFO = defineMessage([
-    TIMESTAMP_2,
-    new Numeric('lqi', 8),
+    MSG_FIELD_TIMESTAMP,
+    new Numeric('lqi', 8, 1, false),
     new Numeric('rssi', 8, 1, true),
-], new Enum('msg_metadata', 8, board_inst_id))
+], new Enum('channel_id', 8, board_inst))
 
 export const TELEMETRY_STATE_SWITCH = defineMessage([
-    TIMESTAMP_2,
-], new Enum('msg_metadata', 8, board_inst_id))
+    MSG_FIELD_TIMESTAMP,
+], new Enum('channel_id', 8, board_inst))
 
 export const CANARD_FIRMWARE_ERROR = defineMessage([
-    TIMESTAMP_2,
-    new Bitfield('error_bitfield', 32, 'E_NOMINAL', canards_module_error_bitfield_offset),
+    MSG_FIELD_TIMESTAMP,
+    new Bitfield('error_code', 32, 'CANARDS_MODULE_E_NOMINAL', canards_module_error_bitfield_offset),
     new Enum('severity', 8, canards_health_severity),
-], new Enum('msg_metadata', 8, canards_module_id))
+], new Enum('module_id', 8, canards_module_id))
 
-export const LEDS_ON = defineMessage([])
+export const LEDS_ON = defineMessage([
+    MSG_FIELD_TIMESTAMP,
+])
 
-export const LEDS_OFF = defineMessage([])
+export const LEDS_OFF = defineMessage([
+    MSG_FIELD_TIMESTAMP,
+])
 
 // Registry — exhaustive coverage of msg_type enforced by `satisfies`
 export const MESSAGE_SCHEMAS = {
@@ -288,10 +294,10 @@ export type MessageMetadata<K extends MessageSchemaKey> =
 // one parsed message of type K
 type ParsleyMessageEntry<K extends MessageSchemaKey> = {
     // msg_prio, board_type_id, board_inst_id are a hex code when given unknown enum value
-    msg_prio: keyof typeof msg_prio | (string & {})
+    msg_prio: keyof typeof prio | (string & {})
     msg_type: K
-    board_type_id: keyof typeof board_type_id | (string & {})
-    board_inst_id: keyof typeof board_inst_id | (string & {})
+    board_type_id: keyof typeof board_type | (string & {})
+    board_inst_id: keyof typeof board_inst | (string & {})
     msg_metadata: MessageMetadata<K>
     data: MessagePayload<K>
 }

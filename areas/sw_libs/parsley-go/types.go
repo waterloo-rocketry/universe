@@ -42,6 +42,7 @@ type BoardType Enum
 type BoardInst Enum
 type MsgType Enum
 
+// it might be better to use bitfield as a pointer because this struct is quite large, and copying it will have some overheads
 type Bitfield struct {
 	Value
 	Raw     uint64   // the whole value, nothing lost

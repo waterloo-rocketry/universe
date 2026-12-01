@@ -8,7 +8,7 @@ func TestBitDecodeEncode(t *testing.T) {
 	if iss != nil || err != nil {
 		t.Error("decodeField failed to decode test bitfields")
 	}
-	bits, ok := val.(Bitfield)
+	bits, ok := val.(*Bitfield)
 	if !ok {
 		t.Error("decodeField did not return correct value")
 	}
@@ -33,7 +33,7 @@ func TestBitDecodeEncode(t *testing.T) {
 	}
 
 	val, iss, err = decodeField(&testingBitfieldSpec, []byte{8})
-	bits, ok = val.(Bitfield)
+	bits, ok = val.(*Bitfield)
 	if iss == nil {
 		t.Error("decodeField failed to report issue")
 	}
@@ -66,7 +66,7 @@ func TestBitDecodeEncode(t *testing.T) {
 func TestHas(t *testing.T) {
 	testingBitfieldSpec := BitfieldSpec{Name: "TEST", Bytes: 1, Bits: []BitSpec{{"OK", 0}, {"ERROR1", 1}, {"ERROR2", 2}}}
 	val, _, _ := decodeField(&testingBitfieldSpec, []byte{6})
-	bits, _ := val.(Bitfield)
+	bits, _ := val.(*Bitfield)
 
 	if !bits.Has("ERROR1") || !bits.Has("ERROR2") || bits.Has("OK") {
 		t.Error("bitfield has failed to return correct value")

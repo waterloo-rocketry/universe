@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-func decodeBitfield(bits []BitSpec, b []byte) (Bitfield, error) {
+func decodeBitfield(bits []BitSpec, b []byte) (*Bitfield, error) {
 	decoded, err := readUint(b)
 	known := 0
 	set := []string{}
@@ -15,7 +15,7 @@ func decodeBitfield(bits []BitSpec, b []byte) (Bitfield, error) {
 	if err != nil || len(bits) > 64 {
 		// I still want to return something here, rather than nil
 		// accidentally use a garbage value is bad but it is till better than accidentally use a nil and crash
-		return Bitfield{Raw: 0, Set: []string{}, Unknown: 0}, fmt.Errorf("invalid input: bits too long. received %d specs and %d byte input", len(bits), len(b))
+		return &Bitfield{Raw: 0, Set: []string{}, Unknown: 0}, fmt.Errorf("invalid input: bits too long. received %d specs and %d byte input", len(bits), len(b))
 	}
 
 	for i := 0; i < len(bits); i++ {
@@ -25,7 +25,7 @@ func decodeBitfield(bits []BitSpec, b []byte) (Bitfield, error) {
 		}
 	}
 
-	bitfield := Bitfield{Raw: decoded, Set: set, Unknown: decoded & ^uint64(known)}
+	bitfield := &Bitfield{Raw: decoded, Set: set, Unknown: decoded & ^uint64(known)}
 	return bitfield, err
 }
 
@@ -56,12 +56,12 @@ func encodeBitfield(bits []BitSpec, flags []string, nbytes int) ([]byte, error) 
 	return bytes[:nbytes], err
 }
 
-func (f Bitfield) Has(name string) bool {
+func (f *Bitfield) Has(name string) bool {
 	return slices.Contains(f.Set, name)
 }
 
 // "5V_OVER_CURR|IO_ERROR", "NOMINAL", or "IO_ERROR|UNKNOWN(0x400)"
-func (f Bitfield) String() string {
+func (f *Bitfield) String() string {
 	joined := strings.Join(f.Set, "|")
 	if f.Unknown != 0 {
 		var seperator string

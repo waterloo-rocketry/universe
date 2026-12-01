@@ -6,35 +6,32 @@ from pathlib import Path
 
 import pytest
 
+from gen_parsley.errors import ValidationError
 from gen_parsley.gen_ts.generator import Generator
+from gen_parsley.gen_ts.validate import validate_typescript
 from gen_parsley.parse import load_rocketcan
 
 PARSLEY = Path(__file__).resolve().parents[3] / "sw_libs" / "parsley-ts"
 
 
-def test_generated_typescript_typechecks():
+@pytest.mark.parametrize("inject_type_error", [False, True])
+def test_generated_typescript_typechecks(tmp_path, inject_type_error):
     rocketcan = os.environ.get("GEN_PARSLEY_ROCKETCAN")
     if not rocketcan:
         pytest.skip("set GEN_PARSLEY_ROCKETCAN to type-check the parsley-ts package")
-    parsley = PARSLEY
-    tsc = parsley / "node_modules" / "typescript" / "bin" / "tsc"
-    node = shutil.which("node")
-    assert node and tsc.is_file(), "install parsley-ts dependencies and Node.js to type-check generated files"
     yaml = Path(rocketcan).resolve()
     assert yaml.is_file(), f"RocketCAN file not found: {yaml}"
 
-    with tempfile.TemporaryDirectory(dir=parsley) as tmp:
-        root = Path(tmp)
-        src = root / "src"
-        shutil.copytree(parsley / "src", src)
-        shutil.copy(parsley / "package.json", root)
-        shutil.copy(parsley / "tsconfig.json", root)
-        Generator(src).generate(load_rocketcan(yaml))
-        result = subprocess.run(
-            [node, str(tsc), "--noEmit", "-p", str(root)],
-            cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace",
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
+    Generator(tmp_path).generate(load_rocketcan(yaml))
+    if inject_type_error:
+        definitions = tmp_path / "messageDefs.ts"
+        with definitions.open("a", encoding="utf-8") as generated:
+            generated.write("\nexport const GEN_PARSLEY_TEST_VALUE: number = 'text';\n")
+        with pytest.raises(ValidationError, match="TS2322") as exc:
+            validate_typescript(tmp_path)
+        assert str(definitions) in str(exc.value)
+    else:
+        validate_typescript(tmp_path)
 
 
 def test_generated_typescript_with_parsley_suite():

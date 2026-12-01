@@ -5,3 +5,7 @@ class RocketCANError(ValueError):
         self.path = path
         self.message = message
         super().__init__(f"{path}: {message}" if path else message)
+
+
+class ValidationError(Exception):
+    """Raised when the optional check of generated files fails."""

@@ -8,16 +8,16 @@ type Value interface {
 	String() string // what FormatLine and the CAN log print
 }
 
-type Int int64 // uint and int fields
-type UInt uint64
+type Int int64   // int fields
+type Uint uint64 // uint fields
 type Text string // ascii fields
 
 func (i Int) String() string {
-	return fmt.Sprintf("Int %d", i)
+	return fmt.Sprintf("%d", i)
 }
 
-func (i UInt) String() string {
-	return fmt.Sprintf("Uint %d", i)
+func (i Uint) String() string {
+	return fmt.Sprintf("%d", i)
 }
 
 func (t Text) String() string {
@@ -32,13 +32,6 @@ type Enum interface {
 	Value
 	Number() uint64 // the raw number, kept even when it has no name
 	Known() bool    // false if the number isn't in the yaml (prints as "0x05")
-}
-
-type Bitfield struct {
-	Value
-	Raw     uint64   // the whole value, nothing lost
-	Set     []string // named bits that are set, in bit order: ["5V_OVER_CURR", "IO_ERROR"]
-	Unknown uint64   // set bits with no name in the yaml
 }
 
 // since YAML specifies the MsgPrio, BoardType, and BoardInst explicitly, it would be better
@@ -87,11 +80,14 @@ const (
 	ErrCRC
 )
 
+// the line/frame itself is broken
 type FrameError struct {
 	Kind   FrameErrorKind
 	Reason string
-}                         // the line/frame itself is broken
-type DecodeError struct { // like Python's ParsleyError
+}
+
+// like Python's ParsleyError
+type DecodeError struct {
 	SID       uint32
 	Data      []byte
 	Prio      MsgPrio

@@ -1,13 +1,13 @@
 name: Run Unit Tests
 
-# Runs on pull requests that touch parsley-ts
+# Runs on pull requests that touch tsparsley
 on:
   pull_request:
-    paths: ["areas/sw_libs/parsley-ts/**"]
+    paths: ["areas/sw_libs/tsparsley/**"]
 
 defaults:
   run:
-    working-directory: areas/sw_libs/parsley-ts
+    working-directory: areas/sw_libs/tsparsley
 
 jobs:
   build:

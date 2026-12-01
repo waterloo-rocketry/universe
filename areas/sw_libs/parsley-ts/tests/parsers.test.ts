@@ -80,7 +80,7 @@ describe('formatLine', () => {
         if (isError(r)) throw new Error(r.error)
         const { header, body } = splitFormatLine(formatLine(r))
         expect(header).toEqual(['PRIO_HIGH', 'GENERAL_BOARD_STATUS', 'BOARD_TYPE_ID_RLCS_RELAY', 'BOARD_INST_ID_ROCKET', '0'])
-        expect(body['time']).toBe('1.234')
+        expect(body['timestamp']).toBe('1.234')
         expect(body['board_error_bitfield']).toBe('E_NOMINAL')
     })
 
@@ -126,7 +126,7 @@ describe('formatLine', () => {
         if (isError(r)) throw new Error(r.error)
         const line = formatLine(r)
         expect(line).toContain('LEDS_ON')
-        expect(line).toContain('time: 0')
+        expect(line).toContain('timestamp: 0')
     })
 })
 
@@ -155,7 +155,7 @@ describe('encodeData', () => {
             board_type: 'BOARD_TYPE_ID_INJECTOR',
             board_inst: 'BOARD_INST_ID_ROCKET',
             msg_metadata: 'ACTUATOR_FUEL_INJECTOR_VALVE',
-            data: { time: 2.0, actuator_cmd_state: 'ACT_STATE_ON' },
+            data: { timestamp: 2.0, actuator_cmd_state: 'ACT_STATE_ON' },
         })
         const sid = bigintToBytes(encoded.sid, MESSAGE_SID_BYTES)
         const r = parseToObject(sid, encoded.data)
@@ -172,7 +172,7 @@ describe('encodeData', () => {
             board_type: 'BOARD_TYPE_ID_POWER',
             board_inst: 'BOARD_INST_ID_GROUND',
             msg_metadata: 0,
-            data: { time: 0 },
+            data: { timestamp: 0 },
         })
         expect(encoded.data.length).toBe(2)
     })
@@ -199,7 +199,7 @@ describe('encodeData', () => {
             board_type: 'BOARD_TYPE_ID_INJECTOR',
             board_inst: 'BOARD_INST_ID_ROCKET',
             msg_metadata: 0xff,
-            data: { time: 0.0, actuator_cmd_state: 'ACT_STATE_ON' },
+            data: { timestamp: 0.0, actuator_cmd_state: 'ACT_STATE_ON' },
         })
         // Re-decode the SID to confirm the metadata byte is exactly 0xFF.
         const sidBytes = bigintToBytes(encoded.sid, MESSAGE_SID_BYTES)

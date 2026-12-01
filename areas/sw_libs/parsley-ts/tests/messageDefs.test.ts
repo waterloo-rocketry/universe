@@ -35,14 +35,14 @@ describe('MESSAGE_DEFS registry', () => {
     })
 
     it('UNDEFINED, LEDS_ON, LEDS_OFF contain a timestamp', () => {
-        expect(UNDEFINED.fields.map(f => f.name)).toEqual(['time'])
-        expect(LEDS_ON.fields.map(f => f.name)).toEqual(['time'])
-        expect(LEDS_OFF.fields.map(f => f.name)).toEqual(['time'])
+        expect(UNDEFINED.fields.map(f => f.name)).toEqual(['timestamp'])
+        expect(LEDS_ON.fields.map(f => f.name)).toEqual(['timestamp'])
+        expect(LEDS_OFF.fields.map(f => f.name)).toEqual(['timestamp'])
     })
 
     it('STREAM_RETRY has only MSG_FIELD_TIMESTAMP', () => {
         expect(STREAM_RETRY.fields).toHaveLength(1)
-        expect(STREAM_RETRY.fields[0]?.name).toBe('time')
+        expect(STREAM_RETRY.fields[0]?.name).toBe('timestamp')
     })
 })
 

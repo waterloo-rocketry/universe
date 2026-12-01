@@ -58,7 +58,7 @@ describe('parseToObject', () => {
         expect(result.prio).toBe('PRIO_HIGH')
         expect(result.msg_metadata).toBe(0)
         const payload = result.data as MessagePayload<"GENERAL_BOARD_STATUS">
-        expect(Math.abs(payload.time - 1.234)).toBeLessThan(FLOAT_TOLERANCE)
+        expect(Math.abs(payload.timestamp - 1.234)).toBeLessThan(FLOAT_TOLERANCE)
         expect(payload.board_error_bitfield).toBe('E_5V_OVER_VOLT|E_5V_EFUSE_FAULT')
     })
 
@@ -79,7 +79,7 @@ describe('parseToObject', () => {
         expect(result.msg_metadata).toBe(0)
         expect(result.data).not.toBeNull()
         const payload = result.data as MessagePayload<"DEBUG_RAW">
-        expect(Math.abs(payload.time - 0.133)).toBeLessThan(FLOAT_TOLERANCE)
+        expect(Math.abs(payload.timestamp - 0.133)).toBeLessThan(FLOAT_TOLERANCE)
         expect(payload.raw_data).toBe('zZz')
     })
 
@@ -103,7 +103,7 @@ describe('parseToObject', () => {
         expect(result.msg_type).toBe('SENSOR_ANALOG16')
         expect(result.msg_metadata).toBe('SENSOR_5V_VOLT')
         const payload = result.data as MessagePayload<"SENSOR_ANALOG16">
-        expect(Math.abs(payload.time - 12.345)).toBeLessThan(FLOAT_TOLERANCE)
+        expect(Math.abs(payload.timestamp - 12.345)).toBeLessThan(FLOAT_TOLERANCE)
         expect(payload.value).toBe(3300)
     })
 
@@ -335,7 +335,7 @@ describe('parseToObject', () => {
             'BOARD_INST_ID_ANY',
             new Enum('msg_metadata', 8, altimeter_id),
         )
-        // ALT_ARM_STATUS expects time(16) + alt_arm_state(8) + drogue_v(16) + main_v(16) = 56 bits = 7 bytes
+        // ALT_ARM_STATUS expects timestamp(16) + alt_arm_state(8) + drogue_v(16) + main_v(16) = 56 bits = 7 bytes
         // Provide only 3 bytes.
         const data = new Uint8Array([0x00, 0x00, 0x01])
         const result = parseToObject(sid, data)
@@ -414,7 +414,7 @@ describe('parseToObject', () => {
 
         expect(result.msg_type).toBe('ACTUATOR_CMD')
         const payload = result.data as MessagePayload<"ACTUATOR_CMD">
-        expect(Math.abs(payload.time - 1.0)).toBeLessThan(FLOAT_TOLERANCE)
+        expect(Math.abs(payload.timestamp - 1.0)).toBeLessThan(FLOAT_TOLERANCE)
         expect(payload.actuator_cmd_state).toBe('ACT_STATE_OFF')
     })
 
@@ -425,7 +425,7 @@ describe('parseToObject', () => {
         if (isError(result)) throw new Error(`unexpected error: ${result.error}`)
 
         expect(result.msg_metadata).toBe('BOARD_INST_ID_GROUND')
-        expect(result.data).toEqual({ time: 0, lqi: 1, rssi: -60 })
+        expect(result.data).toEqual({ timestamp: 0, lqi: 1, rssi: -60 })
     })
 
     it('decodes CANARD_FIRMWARE_ERROR with module ID, error bitfield and severity', () => {
@@ -436,7 +436,7 @@ describe('parseToObject', () => {
 
         expect(result.msg_metadata).toBe('CANARDS_MODULE_ID_ADXL380')
         expect(result.data).toEqual({
-            time: 0,
+            timestamp: 0,
             error_code: 'CANARDS_MODULE_E_BAT1_FAULT|CANARDS_MODULE_E_DEVICE_FAULT',
             severity: 'CANARDS_HEALTH_SEVERITY_HEALTH_ERROR',
         })
@@ -448,7 +448,7 @@ describe('parseToObject', () => {
         if (isError(result)) throw new Error(`unexpected error: ${result.error}`)
 
         expect(result.data).toEqual({
-            time: 0,
+            timestamp: 0,
             target_board_type_id: 'BOARD_TYPE_ID_RLCS_RELAY',
             target_board_inst_id: 'BOARD_INST_ID_GROUND',
         })
@@ -460,7 +460,7 @@ describe('parseToObject', () => {
         if (isError(result)) throw new Error(`unexpected error: ${result.error}`)
 
         expect(result.data).toEqual({
-            time: 0,
+            timestamp: 0,
             target_board_type_id: 'BOARD_TYPE_ID_RLCS_RELAY',
             target_board_inst_id: 'BOARD_INST_ID_GROUND',
             config_id: 2,

@@ -134,7 +134,6 @@ def _field(
             case "int":
                 return f"new Numeric('{name}', {size}, 1, true)"
             case "uint":
-                # TODO: TIMESTAMP_2 requiers the `scale` ctor parameter
                 return f"new Numeric('{name}', {size}, 1, false)"
             case "raw":
                 return f"new ASCII('{name}', {size})"
@@ -196,7 +195,8 @@ export const MESSAGE_SID_LEN =
             # rocketcan does not specify the output name or scale.
             # as a result this is hard-coded into the generator.
             # TODO: reconcile the legacy time name and scaling with RocketCAN.
-            definition = "new Numeric('time', 16, 1 / 1000, false, true, 's')"
+            width = cast(int, field.bytes) * 8
+            definition = f"new Numeric('{field.id}', {width}, 1 / 1000, false, true, 's')"
         else:
             definition = _field(field, data)
         shared_fields.append(

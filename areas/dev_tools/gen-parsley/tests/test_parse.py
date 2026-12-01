@@ -680,7 +680,7 @@ def test_renderer_uses_validated_metadata_default(tmp_path):
 def test_renderer_generates_shared_fields():
     doc = _rocketcan_doc()
     doc["message_fields"].extend([
-        {"id": "timestamp", "name": "TIMESTAMP", "type": "uint", "bytes": "2"},
+        {"id": "timestamp", "name": "TIMESTAMP", "type": "uint", "bytes": "3"},
         {"id": "count", "name": "COUNT", "type": "uint", "bytes": "1"},
     ])
     doc["messages"][0]["fields"] = [{"ref": "timestamp", "index": "1"}, {"ref": "count", "index": "2"}]
@@ -688,7 +688,7 @@ def test_renderer_generates_shared_fields():
     _validate_rocketcan(data)
 
     result = message_defs.render(data)
-    assert "MSG_FIELD_TIMESTAMP = new Numeric('time', 16, 1 / 1000, false, true, 's')" in result
+    assert "MSG_FIELD_TIMESTAMP = new Numeric('timestamp', 24, 1 / 1000, false, true, 's')" in result
     assert "MSG_FIELD_COUNT = new Numeric('count', 8, 1, false)" in result
     assert "    MSG_FIELD_TIMESTAMP,\n    MSG_FIELD_COUNT," in result
 
@@ -703,6 +703,34 @@ def test_renderer_uses_bits_for_ascii_fields(field_type):
     _validate_rocketcan(data)
 
     assert "new ASCII('text', 48)" in message_defs.render(data)
+
+
+def test_renderer_generates_signed_numeric_for_int_fields():
+    doc = _rocketcan_doc()
+    doc["messages"][0]["fields"] = [
+        {"name": "RSSI", "type": "int", "bytes": "1", "index": "1"}
+    ]
+    data = _convert(models.RocketCAN, doc)
+    _validate_rocketcan(data)
+
+    assert "new Numeric('rssi', 8, 1, true)" in message_defs.render(data)
+
+
+def test_renderer_generates_bitfield_with_nominal_value_and_offsets():
+    doc = _rocketcan_doc()
+    doc["messages"][0]["fields"] = [
+        {
+            "name": "STATUS_FLAGS",
+            "type": "bitfield",
+            "bitfield": "FLAGS",
+            "bytes": "2",
+            "index": "1",
+        }
+    ]
+    data = _convert(models.RocketCAN, doc)
+    _validate_rocketcan(data)
+
+    assert "new Bitfield('status_flags', 16, 'F_NOMINAL', FLAGS_offset)" in message_defs.render(data)
 
 
 def test_validation_reports_missing_shared_field_reference():

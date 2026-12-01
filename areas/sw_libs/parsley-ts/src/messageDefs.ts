@@ -47,7 +47,7 @@ export const MESSAGE_SID_LEN =
     METADATA.length
 
 // Shared payload fields
-export const MSG_FIELD_TIMESTAMP = new Numeric('time', 16, 1 / 1000, false, true, 's')
+export const MSG_FIELD_TIMESTAMP = new Numeric('timestamp', 16, 1 / 1000, false, true, 's')
 
 // wire layout of one msg_type: ordered payload fields plus the field used to decode SID metadata
 export interface MessageSchema<

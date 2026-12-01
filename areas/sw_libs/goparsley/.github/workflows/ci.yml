@@ -1,14 +1,14 @@
 name: CI
 
-# Runs on pull requests that change parsley-go (it lives at
-# areas/sw_libs/parsley-go in the universe monorepo)
+# Runs on pull requests that change goparsley (it lives at
+# areas/sw_libs/goparsley in the universe monorepo)
 on:
   pull_request:
-    paths: ["areas/sw_libs/parsley-go/**"]
+    paths: ["areas/sw_libs/goparsley/**"]
 
 defaults:
   run:
-    working-directory: areas/sw_libs/parsley-go
+    working-directory: areas/sw_libs/goparsley
 
 jobs:
   min-go:

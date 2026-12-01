@@ -1,4 +1,4 @@
-# parsley-go
+# goparsley
 
 Go version of Parsley. Just a skeleton for now.
 

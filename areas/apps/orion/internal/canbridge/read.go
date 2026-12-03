@@ -1,11 +1,7 @@
 package canbridge
 
+// Maximum number of bytes in a newline-delimited CAN frame line
 const maxLine = 64
-
-type Frame struct {
-	SID  uint32
-	Data []byte
-}
 
 // LineFramer joins chunks into newline-delimited lines
 type LineFramer struct {

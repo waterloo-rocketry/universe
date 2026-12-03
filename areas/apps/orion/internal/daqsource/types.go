@@ -15,6 +15,38 @@ type Channel struct {
 	ChannelID   string      // this channel's name, e.g. "pt-ox-tank"
 	InputRangeV float64     // the LabJack input voltage range, e.g. 10.0 for ±10 V
 	Range       *[2]float64 // optional expected [min, max] in engineering units; nil when unset
-	// Calibration (from DAQdoc 10.2) is deferred: #163 only needs the scan plan, and
-	// the Calibration interface comes with #92
+	// populating Calibration from the TOML is #92's job (config parsing). until
+	// that's done there is no config path that fills it in, so for now tests
+	// construct Channels with a Calibration directly
+	Calibration Calibration // turns a voltage reading into an engineering value
+}
+
+type Problem string
+
+const (
+	SKIPPED_SCAN        Problem = "skipped_scan"
+	NO_CALIBRATED_VALUE Problem = "no_calibrated_value"
+	OUT_OF_RANGE        Problem = "out_of_range"
+)
+
+type Quality string
+
+const (
+	SIMULATED Quality = "simulated"
+	VALID     Quality = "valid"
+)
+
+type ScanProblem struct {
+	Problem Problem
+	First   int
+	Count   int
+}
+
+type Problems []ScanProblem
+
+type Series struct {
+	ChannelID       string
+	VoltageReadings []float64
+	Values          []float64
+	Problems        Problems
 }

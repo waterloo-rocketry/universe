@@ -2,6 +2,7 @@ package parsley
 
 import (
 	"fmt"
+	"strings"
 )
 
 func readUint(b []byte) (uint64, error) {
@@ -80,6 +81,14 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 			return val, &Issue{t.base().Name, fmt.Sprintf("unknown flag (0x%X)", val.Unknown)}, err
 		}
 		return val, nil, err
+	case *RawSpec:
+		val := make([]byte, min(len(b), t.Bytes))
+		copy(val, b)
+		return Raw(val), nil, nil
+	case *ASCIISpec:
+		val := string(b[:min(len(b), t.Bytes)])
+		val = strings.ReplaceAll(val, "\x00", "")
+		return Text(val), nil, nil
 	default:
 		return nil, nil, fmt.Errorf("unknown type") // a spec type this switch doesn't handle
 	}

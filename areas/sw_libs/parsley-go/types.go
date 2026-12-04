@@ -34,7 +34,7 @@ type Raw []byte
 func (r Raw) String() string {
 	var str strings.Builder
 	for i := range r {
-		fmt.Fprintf(&str, "%X", r[i])
+		fmt.Fprintf(&str, "%02X", r[i])
 	}
 	return str.String()
 }

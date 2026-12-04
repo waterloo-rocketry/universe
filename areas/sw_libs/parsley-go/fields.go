@@ -3,6 +3,7 @@ package parsley
 import (
 	"fmt"
 	"strings"
+	"unicode"
 )
 
 func readUint(b []byte) (uint64, error) {
@@ -55,19 +56,26 @@ func putInt(b []byte, v int64) error {
 }
 
 func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
-	// early return safe guard: make sure b is longer than what it claims to be
-	if len(b) < f.base().Bytes {
-		return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
-	}
-
 	switch t := f.(type) {
 	case *UintSpec:
+		if len(b) < f.base().Bytes {
+			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
+		}
+
 		val, err := readUint(b[:t.Bytes])
 		return Uint(val), nil, err
 	case *IntSpec:
+		if len(b) < f.base().Bytes {
+			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
+		}
+
 		val, err := readInt(b[:t.Bytes])
 		return Int(val), nil, err
 	case *EnumSpec:
+		if len(b) < f.base().Bytes {
+			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
+		}
+
 		val, err := readUint(b[:t.Bytes])
 		enum := t.Enum.FromNumber(val)
 
@@ -76,6 +84,10 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 		}
 		return enum, nil, err
 	case *BitfieldSpec:
+		if len(b) < f.base().Bytes {
+			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
+		}
+
 		val, err := decodeBitfield(t.Bits, b)
 		if val.Unknown != 0 {
 			return val, &Issue{t.base().Name, fmt.Sprintf("unknown flag (0x%X)", val.Unknown)}, err
@@ -87,7 +99,19 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 		return Raw(val), nil, nil
 	case *ASCIISpec:
 		val := string(b[:min(len(b), t.Bytes)])
+		// python replaces all null bytes, so to be consistent, we also remove all null bytes
 		val = strings.ReplaceAll(val, "\x00", "")
+
+		for i, c := range b {
+			if c > unicode.MaxASCII { // unicode.MaxASCII is 127 (0x7F)
+				// this message matches typescript. Python use a default error message
+				// python and typescript does not distinguish issue and error. Everything, including unknown enum,
+				// are errors. However, since we do distinguish issue and error, it is more appropriate to
+				// return an issue here, since the decoded text technically does still work.
+				return Text(val), &Issue{t.Name, fmt.Sprintf("ASCII \"%s\": byte 0x%X at position %d is not ASCII", t.Name, c, i)}, nil
+			}
+		}
+
 		return Text(val), nil, nil
 	default:
 		return nil, nil, fmt.Errorf("unknown type") // a spec type this switch doesn't handle

@@ -222,7 +222,6 @@ dependencies = [
     { name = "crc8" },
     { name = "deprecated" },
     { name = "pydantic" },
-    { name = "strictyaml" },
 ]
 
 [package.dev-dependencies]
@@ -233,6 +232,7 @@ dev = [
     { name = "pycodestyle" },
     { name = "pytest" },
     { name = "pytest-cov" },
+    { name = "strictyaml" },
 ]
 
 [package.metadata]
@@ -240,7 +240,6 @@ requires-dist = [
     { name = "crc8", specifier = ">=0.2.1" },
     { name = "deprecated", specifier = ">=1.2.18" },
     { name = "pydantic", specifier = ">=2.12.3" },
-    { name = "strictyaml", specifier = ">=1.7.3" },
 ]
 
 [package.metadata.requires-dev]
@@ -251,6 +250,7 @@ dev = [
     { name = "pycodestyle" },
     { name = "pytest" },
     { name = "pytest-cov", specifier = ">=7.0.0" },
+    { name = "strictyaml", specifier = ">=1.7.3" },
 ]
 
 [[package]]

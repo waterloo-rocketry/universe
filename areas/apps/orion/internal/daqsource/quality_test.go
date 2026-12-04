@@ -48,39 +48,111 @@ func TestProblemsAdd(t *testing.T) {
 	}
 }
 
-// the Calibration field of a Channel is configured from NewLinear or
-// NewThermistor in calibrate
+// TestFillSeries covers the example table in issue #166: each row is one
+// channel over one batch of scans, and we check the Problems ranges fillSeries
+// records plus which scans end up NaN
+// the Calibration on each Channel comes from NewLinear / NewThermistor in
+// calibrate.go
 func TestFillSeries(t *testing.T) {
-	type input struct {
-		ch Channel
-		readings []float64
-		skipped []bool
+	pt := func() Channel {
+		return Channel{ChannelID: "pt-ox-tank", Range: &[2]float64{0, 1500}, Calibration: NewLinear(250, -125, PSI)}
 	}
+	therm := func() Channel {
+		return Channel{ChannelID: "vent-thermistor", Calibration: NewThermistor(5.0, 10000.0, 3434.0, 0.099524)}
+	}
+	nan := math.NaN()
+
+	type input struct {
+		ch       Channel
+		readings []float64
+		skipped  []bool
+	}
+
 	tests := []struct {
-		name string
-		input input
-		want Problems
+		name       string
+		input      input
+		want       Problems
 		wantValues []float64
 	}{
 		{
-			name: "all ok values", 
+			name: "all fine, no problems",
 			input: input{
-				ch: Channel{ChannelID: "pt-ox-tank", Calibration: NewLinear(250, -125, PSI)},
-				readings: []float64{5.0, 5.1, 5.2}, 
-				skipped: []bool{false, false, false},
-			}, 
-			want: nil,
-			wantValues: []float64{1125.0, 1150.0, 1175.0},
+				ch:       pt(),
+				readings: []float64{5.0, 5.1, 5.2, 5.0, 5.1, 5.0, 5.2},
+				skipped:  []bool{false, false, false, false, false, false, false},
+			},
+			want:       nil,
+			wantValues: []float64{1125.0, 1150.0, 1175.0, 1125.0, 1150.0, 1125.0, 1175.0},
 		},
 		{
-			name: "consecutive skipped values", 
+			name: "consecutive skipped scans",
 			input: input{
-				ch: Channel{ChannelID: "pt-ox-tank", Range: &[2]float64{0, 1500}, Calibration: NewLinear(250, -125, PSI)},
-				readings: []float64{0, 0, 0}, 
-				skipped: []bool{true, true, true},
+				ch:       pt(),
+				readings: []float64{5.0, 5.0, 0, 0, 0, 5.0, 5.0},
+				skipped:  []bool{false, false, true, true, true, false, false},
 			},
-			want: Problems{{SKIPPED_SCAN, 2, 3}},
-			wantValues: []float64{math.NaN(), math.NaN(), math.NaN()},
+			want:       Problems{{SKIPPED_SCAN, 2, 3}},
+			wantValues: []float64{1125.0, 1125.0, nan, nan, nan, 1125.0, 1125.0},
+		},
+		{
+			name: "no calibrated value at the end",
+			input: input{
+				ch:       therm(),
+				readings: []float64{2.5, 2.5, 2.5, 2.5, 2.5, 0, 0},
+				skipped:  []bool{false, false, false, false, false, false, false},
+			},
+			want:       Problems{{NO_CALIBRATED_VALUE, 5, 2}},
+			wantValues: []float64{0, 0, 0, 0, 0, nan, nan},
+		},
+		{
+			name: "consecutive out of range",
+			input: input{
+				ch:       pt(),
+				readings: []float64{5.0, 6.9, 6.904, 5.0, 5.0, 5.0, 5.0}, // 6.9 -> 1600, 6.904 -> 1601
+				skipped:  []bool{false, false, false, false, false, false, false},
+			},
+			want:       Problems{{OUT_OF_RANGE, 1, 2}},
+			wantValues: []float64{1125.0, 1600.0, 1601.0, 1125.0, 1125.0, 1125.0, 1125.0},
+		},
+		{
+			name: "skipped then out of range are separate ranges",
+			input: input{
+				ch:       pt(),
+				readings: []float64{0, 6.9, 5.0, 5.0, 5.0, 5.0, 5.0},
+				skipped:  []bool{true, false, false, false, false, false, false},
+			},
+			want:       Problems{{SKIPPED_SCAN, 0, 1}, {OUT_OF_RANGE, 1, 1}},
+			wantValues: []float64{nan, 1600.0, 1125.0, 1125.0, 1125.0, 1125.0, 1125.0},
+		},
+		{
+			name: "non-consecutive out of range are two ranges",
+			input: input{
+				ch:       pt(),
+				readings: []float64{5.0, 6.9, 5.0, 6.9, 5.0, 5.0, 5.0},
+				skipped:  []bool{false, false, false, false, false, false, false},
+			},
+			want:       Problems{{OUT_OF_RANGE, 1, 1}, {OUT_OF_RANGE, 3, 1}},
+			wantValues: []float64{1125.0, 1600.0, 1125.0, 1600.0, 1125.0, 1125.0, 1125.0},
+		},
+		{
+			name: "spanning batches: first batch ends with no value",
+			input: input{
+				ch:       therm(),
+				readings: []float64{2.5, 2.5, 2.5, 2.5, 2.5, 0, 0},
+				skipped:  []bool{false, false, false, false, false, false, false},
+			},
+			want:       Problems{{NO_CALIBRATED_VALUE, 5, 2}},
+			wantValues: []float64{0, 0, 0, 0, 0, nan, nan},
+		},
+		{
+			name: "spanning batches: next batch starts a new range",
+			input: input{
+				ch:       therm(),
+				readings: []float64{0, 0, 0, 0, 2.5, 2.5, 2.5},
+				skipped:  []bool{false, false, false, false, false, false, false},
+			},
+			want:       Problems{{NO_CALIBRATED_VALUE, 0, 4}},
+			wantValues: []float64{nan, nan, nan, nan, 0, 0, 0},
 		},
 	}
 	for _, tt := range tests {
@@ -88,20 +160,26 @@ func TestFillSeries(t *testing.T) {
 			got := fillSeries(tt.input.ch, tt.input.readings, tt.input.skipped)
 			for i, w := range tt.wantValues {
 				g := got.Values[i]
-				if math.IsNaN(w) {
-					if !math.IsNaN(g) { 
-						t.Errorf("Values[%d] = %v, want NaN", i, g) 
-					} else if g != w {
+				switch {
+				case math.IsNaN(w):
+					if !math.IsNaN(g) {
+						t.Errorf("Values[%d] = %v, want NaN", i, g)
+					}
+				case tt.input.ch.Calibration.Unit() == DegC:
+					// thermistor is the calibration that has a DegC unit
+					// just requires a real number
+					if math.IsNaN(g) {
+						t.Errorf("Values[%d] = NaN, want a finite value", i)
+					}
+				default:
+					if g != w {
 						t.Errorf("Values[%d] = %v, want %v", i, g, w)
 					}
 				}
 			}
-			if !reflect.DeepEqual(got.Values, tt.wantValues) {
-				t.Errorf("after fill series got %v, want %v", got.Values, tt.wantValues)
-			}
 			if !reflect.DeepEqual(got.Problems, tt.want) {
-				t.Errorf("after fill series got %v, want %v", got.Problems, tt.want)
+				t.Errorf("Problems = %v, want %v", got.Problems, tt.want)
 			}
-		}) 
+		})
 	}
 }

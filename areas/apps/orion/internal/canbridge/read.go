@@ -10,22 +10,13 @@ type LineFramer struct {
 	discardLine bool
 }
 
-func NewLineFramer() *LineFramer {
-	return &LineFramer{}
-}
-
 func (f *LineFramer) Reset() {
 	f.buffer = nil
-	f.errorCount = 0
 	f.discardLine = false
 }
 
 func (f *LineFramer) ErrorCount() uint64 {
 	return f.errorCount
-}
-
-func (f *LineFramer) AddError() {
-	f.errorCount++
 }
 
 // Feed adds a chunk and returns complete lines.
@@ -35,15 +26,11 @@ func (f *LineFramer) Feed(chunk []byte) [][]byte {
 	for _, b := range chunk {
 		if b == '\n' {
 			// Emit valid lines, drop oversized lines
-			if len(f.buffer) <= maxLine {
+			if !f.discardLine {
 				line := append([]byte{}, f.buffer...)
 				lines = append(lines, line)
 				// TODO: The USB read-loop caller should parse each returned line
 				// once Parsley-go is available:
-			} else {
-				if !f.discardLine {
-					f.AddError()
-				}
 			}
 
 			f.buffer = nil
@@ -56,8 +43,7 @@ func (f *LineFramer) Feed(chunk []byte) [][]byte {
 				// Record only first error in oversized line
 				if !f.discardLine {
 					f.discardLine = true
-					f.buffer = append(f.buffer, b)
-					f.AddError()
+					f.errorCount++
 				}
 			}
 		}

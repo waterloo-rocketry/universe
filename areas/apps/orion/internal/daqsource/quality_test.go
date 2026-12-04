@@ -183,3 +183,64 @@ func TestFillSeries(t *testing.T) {
 		})
 	}
 }
+
+func TestCoverNaNs(t *testing.T) {
+	pt := func() Channel {
+		return Channel{ChannelID: "pt-ox-tank", Range: &[2]float64{0, 1500}, Calibration: NewLinear(250, -125, PSI)}
+	}
+	therm := func() Channel {
+		return Channel{ChannelID: "vent-thermistor", Calibration: NewThermistor(5.0, 10000.0, 3434.0, 0.099524)}
+	}
+
+	type input struct {
+		ch       Channel
+		readings []float64
+		skipped  []bool
+	}
+
+	tests := []struct {
+		name  string
+		input input
+	}{
+		{
+			name: "problem is present for skipped values",
+			input: input{
+				ch:       therm(),
+				readings: []float64{0, 0, 2, 2},
+				skipped:  []bool{true, true, false, false},
+			},
+		},
+		{
+			name: "problem is present for no calibrated values",
+			input: input{
+				ch:       therm(),
+				readings: []float64{2, 2, 0, 0},
+				skipped:  []bool{false, false, false, false},
+			},
+		},
+		{
+			name: "problem is present for only skipped values and not out-of-range",
+			input: input{
+				ch:       pt(),
+				readings: []float64{5.0, 5.0, 0.0, 7.0},
+				skipped:  []bool{false, false, true, false},
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := fillSeries(tt.input.ch, tt.input.readings, tt.input.skipped)
+			nans := make(map[int]bool)
+			for _, p := range got.Problems {
+				for i := p.First; i < p.First+p.Count; i++ {
+					nans[i] = true
+				}
+			}
+			for i, v := range got.Values {
+				if math.IsNaN(v) && !nans[i] {
+					t.Errorf("Values[%d] is NaN but not covered by problem", i)
+				}
+			}
+		})
+	}
+}

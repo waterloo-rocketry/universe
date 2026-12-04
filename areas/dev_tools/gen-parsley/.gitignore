@@ -1,0 +1,7 @@
+# gen-parsley outputs
+out
+gen-parsley-*
+
+# pytest coverage reports
+htmlcov
+.coverage

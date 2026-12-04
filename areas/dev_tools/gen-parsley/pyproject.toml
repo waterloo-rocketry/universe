@@ -1,0 +1,25 @@
+[project]
+name = "gen-parsley"
+version = "0.1.0"
+description = "Generate Parsley configs from RocketCAN!"
+readme = "README.md"
+authors = [
+    { name = "Waterloo Rocketry", email = "contact@waterloorocketry.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "strictyaml>=1.7.3",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+]
+
+[project.scripts]
+gen-parsley = "gen_parsley.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"

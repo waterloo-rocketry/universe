@@ -3,21 +3,7 @@
 import { z } from 'zod'
 
 // ============================================================
-// Message Priority
-// ============================================================
-
-export const msg_prio = {
-    HIGHEST: 0,
-    HIGH: 1,
-    MEDIUM: 2,
-    LOW: 3,
-} as const
-
-export const msg_prio_schema = z.nativeEnum(msg_prio)
-export type msg_prio = z.infer<typeof msg_prio_schema>
-
-// ============================================================
-// Message Type
+// Message Types
 // ============================================================
 
 export const msg_type = {
@@ -54,55 +40,69 @@ export const msg_type_schema = z.nativeEnum(msg_type)
 export type msg_type = z.infer<typeof msg_type_schema>
 
 // ============================================================
-// Board Type ID
+// Prio
 // ============================================================
 
-export const board_type_id = {
-    ANY: 0x00,
-    INJECTOR: 0x01,
-    CAMERA: 0x02,
-    POWER: 0x03,
-    LOGGER: 0x04,
-    CANARD: 0x05,
-    TELEMETRY: 0x06,
-    GPS: 0x07,
-    ALTIMETER: 0x08,
-    ARMING: 0x09,
-    PAYLOAD: 0x0A,
-    RLCS_GLS: 0x0B,
-    RLCS_RELAY: 0x0C,
-    DAQ: 0x0D,
-    THERMOCOUPLE: 0x0E,
+export const prio = {
+    PRIO_HIGHEST: 0x00,
+    PRIO_HIGH: 0x01,
+    PRIO_MEDIUM: 0x02,
+    PRIO_LOW: 0x03,
 } as const
 
-export const board_type_id_schema = z.nativeEnum(board_type_id)
-export type board_type_id = z.infer<typeof board_type_id_schema>
+export const prio_schema = z.nativeEnum(prio)
+export type prio = z.infer<typeof prio_schema>
 
 // ============================================================
-// Board Instance ID
+// Board Type
 // ============================================================
 
-export const board_inst_id = {
-    ANY: 0x00,
-    GROUND: 0x01,
-    ROCKET: 0x02,
-    SIDE_LOOKING: 0x03,
-    DOWN_LOOKING: 0x04,
-    RECOVERY: 0x05,
-    GROUND_1: 0x06,
-    GROUND_2: 0x07,
-    GROUND_3: 0x08,
-    GROUND_4: 0x09,
-    RA_RAVEN: 0x0A,
-    RA_STRATOLOGGER: 0x0B,
-    TCB_1: 0x0C,
-    TCB_2: 0x0D,
-    TCB_3: 0x0E,
-    TCB_4: 0x0F,
+export const board_type = {
+    BOARD_TYPE_ID_ANY: 0x00,
+    BOARD_TYPE_ID_INJECTOR: 0x01,
+    BOARD_TYPE_ID_CAMERA: 0x02,
+    BOARD_TYPE_ID_POWER: 0x03,
+    BOARD_TYPE_ID_LOGGER: 0x04,
+    BOARD_TYPE_ID_CANARD: 0x05,
+    BOARD_TYPE_ID_TELEMETRY: 0x06,
+    BOARD_TYPE_ID_GPS: 0x07,
+    BOARD_TYPE_ID_ALTIMETER: 0x08,
+    BOARD_TYPE_ID_ARMING: 0x09,
+    BOARD_TYPE_ID_PAYLOAD: 0x0A,
+    BOARD_TYPE_ID_RLCS_GLS: 0x0B,
+    BOARD_TYPE_ID_RLCS_RELAY: 0x0C,
+    BOARD_TYPE_ID_DAQ: 0x0D,
+    BOARD_TYPE_ID_THERMOCOUPLE: 0x0E,
 } as const
 
-export const board_inst_id_schema = z.nativeEnum(board_inst_id)
-export type board_inst_id = z.infer<typeof board_inst_id_schema>
+export const board_type_schema = z.nativeEnum(board_type)
+export type board_type = z.infer<typeof board_type_schema>
+
+// ============================================================
+// Board Inst
+// ============================================================
+
+export const board_inst = {
+    BOARD_INST_ID_ANY: 0x00,
+    BOARD_INST_ID_GROUND: 0x01,
+    BOARD_INST_ID_ROCKET: 0x02,
+    BOARD_INST_ID_CAMERA_SIDE_LOOKING: 0x03,
+    BOARD_INST_ID_CAMERA_DOWN_LOOKING: 0x04,
+    BOARD_INST_ID_CAMERA_RECOVERY: 0x05,
+    BOARD_INST_ID_TELEMETRY_GROUND_1: 0x06,
+    BOARD_INST_ID_TELEMETRY_GROUND_2: 0x07,
+    BOARD_INST_ID_TELEMETRY_GROUND_3: 0x08,
+    BOARD_INST_ID_TELEMETRY_GROUND_4: 0x09,
+    BOARD_INST_ID_ARMING_RA_RAVEN: 0x0A,
+    BOARD_INST_ID_ARMING_RA_STRATOLOGGER: 0x0B,
+    BOARD_INST_ID_TCB_1: 0x0C,
+    BOARD_INST_ID_TCB_2: 0x0D,
+    BOARD_INST_ID_TCB_3: 0x0E,
+    BOARD_INST_ID_TCB_4: 0x0F,
+} as const
+
+export const board_inst_schema = z.nativeEnum(board_inst)
+export type board_inst = z.infer<typeof board_inst_schema>
 
 // ============================================================
 // Actuator Id

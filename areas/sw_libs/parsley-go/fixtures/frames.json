@@ -1,0 +1,726 @@
+[
+  {
+    "input": {
+      "sid": "08130200",
+      "data": "04D200000002"
+    },
+    "expect": {
+      "prio": "HIGH",
+      "msg_type": "GENERAL_BOARD_STATUS",
+      "board_type": "RLCS_RELAY",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1234,
+      "fields": {
+        "BOARD_ERROR_BITFIELD": "5V_OVER_VOLT"
+      },
+      "issues": []
+    },
+    "format_line": "[ HIGH    GENERAL_BOARD_STATUS   RLCS_RELAY   ROCKET          0                                           ] time: 1.234 BOARD_ERROR_BITFIELD: 5V_OVER_VOLT"
+  },
+  {
+    "input": {
+      "sid": "0820C200",
+      "data": "012C0203"
+    },
+    "expect": {
+      "prio": "HIGH",
+      "msg_type": "RESET_CMD",
+      "board_type": "POWER",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 300,
+      "fields": {
+        "TARGET_BOARD_TYPE_ID": "CAMERA",
+        "TARGET_BOARD_INST_ID": "CAMERA_SIDE_LOOKING"
+      },
+      "issues": []
+    },
+    "format_line": "[ HIGH    RESET_CMD              POWER        ROCKET          0                                           ] time: 0.300 TARGET_BOARD_TYPE_ID: CAMERA TARGET_BOARD_INST_ID: CAMERA_SIDE_LOOKING"
+  },
+  {
+    "input": {
+      "sid": "10410207",
+      "data": "01F40A0112345678"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "CONFIG_SET",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 7,
+      "time_ms": 500,
+      "fields": {
+        "TARGET_BOARD_TYPE_ID": "PAYLOAD",
+        "TARGET_BOARD_INST_ID": "GROUND",
+        "CONFIG_ID": 4660,
+        "CONFIG_VALUE": 22136
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  CONFIG_SET             LOGGER       ROCKET          7                                           ] time: 0.500 TARGET_BOARD_TYPE_ID: PAYLOAD TARGET_BOARD_INST_ID: GROUND CONFIG_ID: 4660 CONFIG_VALUE: 22136"
+  },
+  {
+    "input": {
+      "sid": "10510200",
+      "data": "025812345678"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "CONFIG_STATUS",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 600,
+      "fields": {
+        "CONFIG_ID": 4660,
+        "CONFIG_VALUE": 22136
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  CONFIG_STATUS          LOGGER       ROCKET          0                                           ] time: 0.600 CONFIG_ID: 4660 CONFIG_VALUE: 22136"
+  },
+  {
+    "input": {
+      "sid": "10604201",
+      "data": "07D000"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "ACTUATOR_CMD",
+      "board_type": "INJECTOR",
+      "board_inst": "ROCKET",
+      "metadata": "FUEL_INJECTOR_VALVE",
+      "time_ms": 2000,
+      "fields": {
+        "ACTUATOR_CMD_STATE": "ON"
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  ACTUATOR_CMD           INJECTOR     ROCKET          FUEL_INJECTOR_VALVE                         ] time: 2.000 ACTUATOR_CMD_STATE: ON"
+  },
+  {
+    "input": {
+      "sid": "10704201",
+      "data": "09C40100"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "ACTUATOR_STATUS",
+      "board_type": "INJECTOR",
+      "board_inst": "ROCKET",
+      "metadata": "FUEL_INJECTOR_VALVE",
+      "time_ms": 2500,
+      "fields": {
+        "ACTUATOR_CMD_STATE": "OFF",
+        "ACTUATOR_CURR_STATE": "ON"
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  ACTUATOR_STATUS        INJECTOR     ROCKET          FUEL_INJECTOR_VALVE                         ] time: 2.500 ACTUATOR_CMD_STATE: OFF ACTUATOR_CURR_STATE: ON"
+  },
+  {
+    "input": {
+      "sid": "08820200",
+      "data": "02BC01"
+    },
+    "expect": {
+      "prio": "HIGH",
+      "msg_type": "ALT_ARM_CMD",
+      "board_type": "ALTIMETER",
+      "board_inst": "ROCKET",
+      "metadata": "RAVEN",
+      "time_ms": 700,
+      "fields": {
+        "ALT_ARM_STATE": "ARMED"
+      },
+      "issues": []
+    },
+    "format_line": "[ HIGH    ALT_ARM_CMD            ALTIMETER    ROCKET          RAVEN                                       ] time: 0.700 ALT_ARM_STATE: ARMED"
+  },
+  {
+    "input": {
+      "sid": "08920200",
+      "data": "03200104B00960"
+    },
+    "expect": {
+      "prio": "HIGH",
+      "msg_type": "ALT_ARM_STATUS",
+      "board_type": "ALTIMETER",
+      "board_inst": "ROCKET",
+      "metadata": "RAVEN",
+      "time_ms": 800,
+      "fields": {
+        "ALT_ARM_STATE": "ARMED",
+        "DROGUE_V": 1200,
+        "MAIN_V": 2400
+      },
+      "issues": []
+    },
+    "format_line": "[ HIGH    ALT_ARM_STATUS         ALTIMETER    ROCKET          RAVEN                                       ] time: 0.800 ALT_ARM_STATE: ARMED DROGUE_V: 1200 MAIN_V: 2400"
+  },
+  {
+    "input": {
+      "sid": "18A0420D",
+      "data": "92DB0320"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "SENSOR_ANALOG16",
+      "board_type": "INJECTOR",
+      "board_inst": "ROCKET",
+      "metadata": "PT_CHANNEL_1",
+      "time_ms": 37595,
+      "fields": {
+        "VALUE": 800
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     SENSOR_ANALOG16        INJECTOR     ROCKET          PT_CHANNEL_1                                ] time: 37.595 VALUE: 800"
+  },
+  {
+    "input": {
+      "sid": "18B28206",
+      "data": "03840001E240"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "SENSOR_ANALOG32",
+      "board_type": "PAYLOAD",
+      "board_inst": "ROCKET",
+      "metadata": "BATT_VOLT",
+      "time_ms": 900,
+      "fields": {
+        "VALUE": 123456
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     SENSOR_ANALOG32        PAYLOAD      ROCKET          BATT_VOLT                                   ] time: 0.900 VALUE: 123456"
+  },
+  {
+    "input": {
+      "sid": "18C14200",
+      "data": "03E8003039005BA0"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "SENSOR_2D_ANALOG24",
+      "board_type": "CANARD",
+      "board_inst": "ROCKET",
+      "metadata": "CANARD_NAV_VEL_ANGLE_VEL_X",
+      "time_ms": 1000,
+      "fields": {
+        "VALUE_X": 12345,
+        "VALUE_Y": 23456
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     SENSOR_2D_ANALOG24     CANARD       ROCKET          CANARD_NAV_VEL_ANGLE_VEL_X                  ] time: 1.000 VALUE_X: 12345 VALUE_Y: 23456"
+  },
+  {
+    "input": {
+      "sid": "18D14200",
+      "data": "044C006400C8012C"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "SENSOR_3D_ANALOG16",
+      "board_type": "CANARD",
+      "board_inst": "ROCKET",
+      "metadata": "CANARD_NAV_ORI_QX_QY_QZ",
+      "time_ms": 1100,
+      "fields": {
+        "VALUE_X": 100,
+        "VALUE_Y": 200,
+        "VALUE_Z": 300
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     SENSOR_3D_ANALOG16     CANARD       ROCKET          CANARD_NAV_ORI_QX_QY_QZ                     ] time: 1.100 VALUE_X: 100 VALUE_Y: 200 VALUE_Z: 300"
+  },
+  {
+    "input": {
+      "sid": "10E1C200",
+      "data": "04B00C223807"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "GPS_TIMESTAMP",
+      "board_type": "GPS",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1200,
+      "fields": {
+        "UTC_HOURS": 12,
+        "UTC_MINUTES": 34,
+        "UTC_SECONDS": 56,
+        "UTC_DSECONDS": 7
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  GPS_TIMESTAMP          GPS          ROCKET          0                                           ] time: 1.200 UTC_HOURS: 12 UTC_MINUTES: 34 UTC_SECONDS: 56 UTC_DSECONDS: 7"
+  },
+  {
+    "input": {
+      "sid": "10F1C200",
+      "data": "05142B1C04D24E"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "GPS_LATITUDE",
+      "board_type": "GPS",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1300,
+      "fields": {
+        "DEGREES": 43,
+        "MINUTES": 28,
+        "DMINUTES_H": 1234,
+        "DIR_NS": "N"
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  GPS_LATITUDE           GPS          ROCKET          0                                           ] time: 1.300 DEGREES: 43 MINUTES: 28 DMINUTES_H: 1234 DIR_NS: N"
+  },
+  {
+    "input": {
+      "sid": "1101C200",
+      "data": "05785020162E57"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "GPS_LONGITUDE",
+      "board_type": "GPS",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1400,
+      "fields": {
+        "DEGREES": 80,
+        "MINUTES": 32,
+        "DMINUTES_H": 5678,
+        "DIR_EW": "W"
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  GPS_LONGITUDE          GPS          ROCKET          0                                           ] time: 1.400 DEGREES: 80 MINUTES: 32 DMINUTES_H: 5678 DIR_EW: W"
+  },
+  {
+    "input": {
+      "sid": "1111C200",
+      "data": "05DC0000271019"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "GPS_ALTITUDE",
+      "board_type": "GPS",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1500,
+      "fields": {
+        "ALT": 10000,
+        "DALT": 25
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  GPS_ALTITUDE           GPS          ROCKET          0                                           ] time: 1.500 ALT: 10000 DALT: 25"
+  },
+  {
+    "input": {
+      "sid": "1121C200",
+      "data": "06400C03"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "GPS_INFO",
+      "board_type": "GPS",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1600,
+      "fields": {
+        "NUM_SAT": 12,
+        "QUALITY": 3
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  GPS_INFO               GPS          ROCKET          0                                           ] time: 1.600 NUM_SAT: 12 QUALITY: 3"
+  },
+  {
+    "input": {
+      "sid": "19310200",
+      "data": "06A40186A000FA00"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "STREAM_STATUS",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1700,
+      "fields": {
+        "TOTAL_SIZE": 100000,
+        "TX_SIZE": 64000
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     STREAM_STATUS          LOGGER       ROCKET          0                                           ] time: 1.700 TOTAL_SIZE: 100000 TX_SIZE: 64000"
+  },
+  {
+    "input": {
+      "sid": "1951022A",
+      "data": "076C"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "STREAM_RETRY",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 42,
+      "time_ms": 1900,
+      "fields": {},
+      "issues": []
+    },
+    "format_line": "[ LOW     STREAM_RETRY           LOGGER       ROCKET          42                                          ] time: 1.900"
+  },
+  {
+    "input": {
+      "sid": "19618606",
+      "data": "07D0C8B5"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "TELEMETRY_INFO",
+      "board_type": "TELEMETRY",
+      "board_inst": "TELEMETRY_GROUND_1",
+      "metadata": "TELEMETRY_GROUND_1",
+      "time_ms": 2000,
+      "fields": {
+        "LQI": 200,
+        "RSSI": -75
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     TELEMETRY_INFO         TELEMETRY    TELEMETRY_GROUND_1 TELEMETRY_GROUND_1                          ] time: 2.000 LQI: 200 RSSI: -75"
+  },
+  {
+    "input": {
+      "sid": "19718606",
+      "data": "0834"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "TELEMETRY_STATE_SWITCH",
+      "board_type": "TELEMETRY",
+      "board_inst": "TELEMETRY_GROUND_1",
+      "metadata": "TELEMETRY_GROUND_1",
+      "time_ms": 2100,
+      "fields": {},
+      "issues": []
+    },
+    "format_line": "[ LOW     TELEMETRY_STATE_SWITCH TELEMETRY    TELEMETRY_GROUND_1 TELEMETRY_GROUND_1                          ] time: 2.100"
+  },
+  {
+    "input": {
+      "sid": "11814205",
+      "data": "08980000000101"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "CANARD_FIRMWARE_ERROR",
+      "board_type": "CANARD",
+      "board_inst": "ROCKET",
+      "metadata": "CONTROLLER",
+      "time_ms": 2200,
+      "fields": {
+        "ERROR_CODE": "BAT1_FAULT",
+        "SEVERITY": "HEALTH_ERROR"
+      },
+      "issues": []
+    },
+    "format_line": "[ MEDIUM  CANARD_FIRMWARE_ERROR  CANARD       ROCKET          CONTROLLER                                  ] time: 2.200 ERROR_CODE: BAT1_FAULT SEVERITY: HEALTH_ERROR"
+  },
+  {
+    "input": {
+      "sid": "1831C200",
+      "data": "04D292DB0320ABCD"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "DEBUG_RAW",
+      "board_type": "GPS",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1234,
+      "fields": {
+        "RAW_DATA": "92DB0320ABCD"
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     DEBUG_RAW              GPS          ROCKET          0                                           ] time: 1.234 RAW_DATA: 92DB0320ABCD",
+    "divergence": "DEBUG_RAW: raw bytes, not Python ASCII"
+  },
+  {
+    "input": {
+      "sid": "1941022A",
+      "data": "070892DB0320ABCD"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "STREAM_DATA",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 42,
+      "time_ms": 1800,
+      "fields": {
+        "DATA": "92DB0320ABCD"
+      },
+      "issues": []
+    },
+    "format_line": "[ LOW     STREAM_DATA            LOGGER       ROCKET          42                                          ] time: 1.800 DATA: 92DB0320ABCD",
+    "divergence": "STREAM_DATA: raw bytes, not Python ASCII"
+  },
+  {
+    "input": {
+      "sid": "19910200",
+      "data": "04D2"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "LEDS_ON",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1234,
+      "fields": {},
+      "issues": []
+    },
+    "format_line": "[ LOW     LEDS_ON                LOGGER       ROCKET          0                                           ] time: 1.234",
+    "divergence": "LEDS_ON: 2027 YAML adds a timestamp"
+  },
+  {
+    "input": {
+      "sid": "1A010200",
+      "data": "162E"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "LEDS_OFF",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 5678,
+      "fields": {},
+      "issues": []
+    },
+    "format_line": "[ LOW     LEDS_OFF               LOGGER       ROCKET          0                                           ] time: 5.678",
+    "divergence": "LEDS_OFF: 2027 YAML adds a timestamp"
+  },
+  {
+    "input": {
+      "sid": "18000000",
+      "data": ""
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "UNDEFINED",
+      "board_type": "ANY",
+      "board_inst": "ANY",
+      "metadata": 0,
+      "time_ms": 0,
+      "fields": {},
+      "issues": []
+    },
+    "format_line": null,
+    "divergence": "UNDEFINED: missing from Python"
+  },
+  {
+    "input": {
+      "sid": "1FF04200",
+      "data": ""
+    },
+    "expect": {
+      "error": "unknown message type",
+      "issues": []
+    },
+    "format_line": null
+  },
+  {
+    "input": {
+      "sid": "18920200",
+      "data": "000000"
+    },
+    "expect": {
+      "error": "too short",
+      "issues": []
+    },
+    "format_line": null
+  },
+  {
+    "input": {
+      "sid": "1951022A",
+      "data": "0102030405060708"
+    },
+    "expect": {
+      "error": "extra data bytes",
+      "issues": []
+    },
+    "format_line": null,
+    "divergence": "STREAM_RETRY: Python ignores extra bytes; Go errors"
+  },
+  {
+    "input": {
+      "sid": "20000000",
+      "data": ""
+    },
+    "expect": {
+      "error": "SID over 29 bits",
+      "issues": []
+    },
+    "format_line": null
+  },
+  {
+    "input": {
+      "sid": "199FC200",
+      "data": "04D2"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "LEDS_ON",
+      "board_type": "0x3F",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1234,
+      "fields": {},
+      "issues": [
+        "unknown board type"
+      ]
+    },
+    "format_line": null,
+    "divergence": "unknown board type: Python uses a hex string; Go reports an issue"
+  },
+  {
+    "input": {
+      "sid": "1991FF00",
+      "data": "04D2"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "LEDS_ON",
+      "board_type": "GPS",
+      "board_inst": "0x3F",
+      "metadata": 0,
+      "time_ms": 1234,
+      "fields": {},
+      "issues": [
+        "unknown board inst"
+      ]
+    },
+    "format_line": null,
+    "divergence": "unknown board inst: Python uses a hex string; Go reports an issue"
+  },
+  {
+    "input": {
+      "sid": "18A042FF",
+      "data": "00000320"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "SENSOR_ANALOG16",
+      "board_type": "INJECTOR",
+      "board_inst": "ROCKET",
+      "metadata": 255,
+      "time_ms": 0,
+      "fields": {
+        "VALUE": 800
+      },
+      "issues": [
+        "unknown metadata"
+      ]
+    },
+    "format_line": null,
+    "divergence": "unknown metadata: Python falls back to a number; Go reports an issue"
+  },
+  {
+    "input": {
+      "sid": "18604201",
+      "data": "04D2FF"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "ACTUATOR_CMD",
+      "board_type": "INJECTOR",
+      "board_inst": "ROCKET",
+      "metadata": "FUEL_INJECTOR_VALVE",
+      "time_ms": 1234,
+      "fields": {},
+      "issues": [
+        "unknown field enum value"
+      ]
+    },
+    "format_line": null,
+    "divergence": "unknown field enum: Python errors; Go reports an issue"
+  },
+  {
+    "input": {
+      "sid": "18128200",
+      "data": "04D280000000"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "GENERAL_BOARD_STATUS",
+      "board_type": "PAYLOAD",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1234,
+      "fields": {},
+      "issues": [
+        "unnamed bitfield bit"
+      ]
+    },
+    "format_line": null,
+    "divergence": "unnamed bitfield bit: Python adds UNKNOWN(...); Go reports an issue"
+  },
+  {
+    "input": {
+      "sid": "1941022A",
+      "data": "04D241"
+    },
+    "expect": {
+      "prio": "LOW",
+      "msg_type": "STREAM_DATA",
+      "board_type": "LOGGER",
+      "board_inst": "ROCKET",
+      "metadata": 42,
+      "time_ms": 1234,
+      "fields": {
+        "DATA": "41"
+      },
+      "issues": [
+        "short last field"
+      ]
+    },
+    "format_line": null
+  },
+  {
+    "input": {
+      "sid": "10F1C200",
+      "data": "04D22B1C04D2"
+    },
+    "expect": {
+      "prio": "MEDIUM",
+      "msg_type": "GPS_LATITUDE",
+      "board_type": "GPS",
+      "board_inst": "ROCKET",
+      "metadata": 0,
+      "time_ms": 1234,
+      "fields": {
+        "DEGREES": 43,
+        "MINUTES": 28,
+        "DMINUTES_H": 1234
+      },
+      "issues": [
+        "short last field"
+      ]
+    },
+    "format_line": null
+  }
+]

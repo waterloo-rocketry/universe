@@ -15,8 +15,12 @@ func (p *Problems) Add(problem Problem, i int) {
 	*p = append(*p, ScanProblem{problem, i, 1})
 }
 
+// fillSeries creates a series of voltage readings and values, applying NaN wherever applicable
+// based on the skipped array and calibration Apply, as well as creating an RLE array for Problems
+// in the data
 func fillSeries(ch Channel, readings []float64, skipped []bool) Series {
-	s := Series{ChannelID: ch.ChannelID, VoltageReadings: readings, Values: make([]float64, len(readings))}
+	// readings input is copied rather than mutated in place in case the input is used again
+	s := Series{ChannelID: ch.ChannelID, VoltageReadings: append([]float64(nil), readings...), Values: make([]float64, len(readings))}
 	for i, v := range readings {
 		if skipped[i] {
 			s.Values[i], s.VoltageReadings[i] = math.NaN(), math.NaN()

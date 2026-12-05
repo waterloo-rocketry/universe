@@ -230,14 +230,14 @@ func TestCoverNaNs(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := fillSeries(tt.input.ch, tt.input.readings, tt.input.skipped)
-			nans := make(map[int]bool)
+			covered := make(map[int]bool)
 			for _, p := range got.Problems {
 				for i := p.First; i < p.First+p.Count; i++ {
-					nans[i] = true
+					covered[i] = true
 				}
 			}
 			for i, v := range got.Values {
-				if math.IsNaN(v) && !nans[i] {
+				if math.IsNaN(v) && !covered[i] {
 					t.Errorf("Values[%d] is NaN but not covered by problem", i)
 				}
 			}

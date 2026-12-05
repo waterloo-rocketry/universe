@@ -6,7 +6,7 @@ import (
 )
 
 func TestLineFramerFixture(t *testing.T) {
-	framer := NewLineFramer()
+	framer := &LineFramer{}
 
 	chunks := [][]byte{
 		[]byte("$101:AB"),
@@ -41,7 +41,7 @@ func TestLineFramerFixture(t *testing.T) {
 }
 
 func TestLineFramerAcrossChunks(t *testing.T) {
-	framer := NewLineFramer()
+	framer := &LineFramer{}
 
 	if lines := framer.Feed([]byte("$1")); len(lines) != 0 {
 		t.Fatalf("unexpected complete lines: %q", lines)
@@ -55,7 +55,7 @@ func TestLineFramerAcrossChunks(t *testing.T) {
 }
 
 func TestLineFramerLengthBoundaryAndRecovery(t *testing.T) {
-	framer := NewLineFramer()
+	framer := &LineFramer{}
 
 	validLine := bytes.Repeat([]byte{'V'}, maxLine)
 	validChunk := append(validLine, '\n')
@@ -89,7 +89,7 @@ func FuzzLineFramerNoPanic(f *testing.F) {
 	f.Add([]byte("$123:AB\njunk\n\n"))
 
 	f.Fuzz(func(t *testing.T, chunk []byte) {
-		framer := NewLineFramer()
+		framer := &LineFramer{}
 		_ = framer.Feed(chunk)
 		_ = framer.ErrorCount()
 		framer.Reset()

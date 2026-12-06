@@ -4,9 +4,10 @@ version = "0.1.0"
 description = "Fake ground hardware on fake serial ports, for testing Orion without a rocket"
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["parsley"]
+dependencies = ["parsley", "crc8"]
 
 [project.scripts]
+mock-usb-debug = "mock_hardware.usb_debug_board:main"
 
 [tool.uv.sources]
 parsley = { path = "../../sw_libs/parsley", editable = true }

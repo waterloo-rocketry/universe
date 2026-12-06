@@ -1,0 +1,25 @@
+config_version = 1                      
+
+[orion]
+server = "http://127.0.0.1:7400"        
+mode = "test"                           
+
+[source]                          
+type = "can"
+id = "can-usb-debug"                     
+connection = "USB_DEBUG"                
+port = "mock:/tmp/mock-usb-debug"        
+format = "usb"                           
+boards = ["INJECTOR/ROCKET"]             
+log_dir = "~/OrionLogs/mock-usb-debug"  
+
+# TODO: the task also wants a CAN source on mock:/tmp/mock-ltt-radio.
+# The loader takes one [source] per file, so it can't live in this file.
+# [source]
+# type = "can"
+# id = "can-ltt-radio"
+# connection = "LIVE_TELEMETRY"          # GUESS
+# port = "mock:/tmp/mock-ltt-radio"
+# format = "usb"                         # GUESS
+# boards = ["INJECTOR/ROCKET"]
+# log_dir = "~/OrionLogs/mock-ltt-radio"

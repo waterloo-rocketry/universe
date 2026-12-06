@@ -1,4 +1,5 @@
 import parsley
+from parsley.parse_to_object import _ParsleyParseInternal
 
 from mock_hardware.fake_rocket_data import (
     RocketState,
@@ -18,7 +19,7 @@ OX_VALVE = "ACTUATOR_OX_INJECTOR_VALVE"
 
 def make_cmd_line(actuator: str, cmd_state: str, bad_crc: bool = False) -> bytes:
     """Build a command the way Omnibus's receive_commands does."""
-    sid, data = parsley.encode_data({
+    sid, data = _ParsleyParseInternal.encode_data({
         "board_type_id": "INJECTOR",
         "board_inst_id": "ROCKET",
         "msg_prio": "HIGH",
@@ -88,7 +89,7 @@ def test_decoded_command_is_accepted_by_the_valve():
 def test_status_reply_decodes_with_on_state():
     state = RocketState(ox_valve_commanded="ACT_STATE_ON")
     status = ox_valve_complete_command(state, 1.0)
-    sid, data = parsley.encode_data(status)
+    sid, data = _ParsleyParseInternal.encode_data(status)
     res = decode_command(sid, bytes(data))
     assert res["msg_type"] == "ACTUATOR_STATUS"
     assert res["curr_state"] == "ACT_STATE_ON"

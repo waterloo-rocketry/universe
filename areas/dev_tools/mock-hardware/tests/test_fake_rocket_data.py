@@ -1,5 +1,6 @@
 import parsley
 import pytest
+from parsley.parse_to_object import _ParsleyParseInternal
 
 from mock_hardware.fake_rocket_data import (
     PERIODIC,
@@ -17,7 +18,7 @@ from mock_hardware.fake_rocket_data import (
 @pytest.mark.parametrize("periodic", PERIODIC, ids=lambda p: p.name)
 def test_every_periodic_message_round_trips(periodic, t):
     msg = periodic.make(t, RocketState())
-    sid, data = parsley.encode_data(msg)
+    sid, data = _ParsleyParseInternal.encode_data(msg)
     res = parsley.parse(sid, bytes(data))
     assert res["msg_type"] == msg["msg_type"]
 
@@ -25,7 +26,7 @@ def test_every_periodic_message_round_trips(periodic, t):
 def test_board_status_with_fault_round_trips():
     state = RocketState(board_error="E_5V_OVER_VOLT")
     board = next(p for p in PERIODIC if p.name == "board_status")
-    sid, data = parsley.encode_data(board.make(1.0, state))
+    sid, data = _ParsleyParseInternal.encode_data(board.make(1.0, state))
     res = parsley.parse(sid, bytes(data))
     assert "E_5V_OVER_VOLT" in res["data"]["board_error_bitfield"]
 

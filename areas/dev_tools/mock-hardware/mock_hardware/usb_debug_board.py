@@ -15,6 +15,7 @@ import tty
 
 import crc8
 import parsley
+from parsley.parse_to_object import _ParsleyParseInternal
 
 from mock_hardware.fake_rocket_data import (
     PERIODIC,
@@ -25,7 +26,6 @@ from mock_hardware.fake_rocket_data import (
 )
 
 LINK = "/tmp/mock-usb-debug"
-DEBUG_DECODE = False  # print each decoded command; set False once it works
 
 # m + 8 hex SID + optional ",XX" data bytes + ; + 2 hex CRC (no terminator on the wire)
 CMD_RE = re.compile(rb"m([0-9A-F]{8})((?:,[0-9A-F]{2})*);([0-9A-F]{2})")
@@ -33,7 +33,8 @@ CMD_RE = re.compile(rb"m([0-9A-F]{8})((?:,[0-9A-F]{2})*);([0-9A-F]{2})")
 
 # ---- dict -> the text line a USB debug board sends ----
 def encode_line(msg: dict) -> bytes:
-    sid, data = parsley.encode_data(msg)
+    # Parsley has no public encoder; this is the call its deprecation notice names.
+    sid, data = _ParsleyParseInternal.encode_data(msg)
     line = f"{sid:03X}"
     if data:
         line += ":" + ",".join(f"{b:02X}" for b in data)
@@ -50,11 +51,10 @@ def send(master: int, payload: bytes) -> None:
 
 # ---- find commands in incoming bytes ----
 def crc_hex(sid: int, data: bytes) -> bytes:
-    sid_bytes = sid.to_bytes(4, "big")       
-    checksum = crc8.crc8(sid_bytes + data)   
-    text = checksum.hexdigest()              
-    text = text.upper()                       
-    return text.encode()                     
+    sid_bytes = sid.to_bytes(4, "big")      # SID as 4 bytes, most significant first
+    checksum = crc8.crc8(sid_bytes + data)  # CRC-8 over SID bytes + data bytes
+    text = checksum.hexdigest().upper()     # e.g. "7f" -> "7F"
+    return text.encode()                    # bytes, to compare with the regex match
 
 
 def extract_commands(buf: bytearray) -> list[tuple[int, bytes]]:
@@ -78,6 +78,8 @@ def extract_commands(buf: bytearray) -> list[tuple[int, bytes]]:
 # ---- decode a command ----
 def decode_command(sid: int, data: bytes) -> dict:
     """parsley.parse nests the payload under 'data'; flatten it so cmd['cmd_state'] works."""
+    # TODO: parsley.parse is deprecated (2026.2). Its replacement, USBDebugParser, returns a
+    # ParsleyObject instead of a dict, so migrating also changes how the valve reads commands.
     res = parsley.parse(sid, data)
     return {**res, **res.get("data", {})}
 
@@ -124,8 +126,6 @@ def run(master: int) -> None:
             except Exception as e:  # noqa: BLE001
                 print(f"could not decode command {sid:08X}: {e}")
                 continue
-            if DEBUG_DECODE:
-                print("decoded:", cmd, flush=True)
             if ox_valve_accept_command(cmd, state):
                 heapq.heappush(replies, time.monotonic() + VALVE_DELAY_S)
 
@@ -154,8 +154,3 @@ def main() -> None:
         if os.path.islink(LINK):
             os.remove(LINK)  # the port disappears, so Orion sees the link go down
         os.close(master)
-        os.close(slave)
-
-
-if __name__ == "__main__":
-    main()

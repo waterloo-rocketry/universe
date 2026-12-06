@@ -7,14 +7,14 @@ from sd_card_tool.crc import ALGORITHMS, CrcParams
 
 def test_default_format_matches_the_spec():
     config = load_config()
-    assert config.slot_size == 32768
+    assert config.slot_size == 8192
     assert config.header_size == 10
     assert config.footer_size == 2
-    assert config.data_size == 32756
+    assert config.data_size == 8180
     assert config.clear_bytes == 512
     assert config.byte_order == "little"
     assert config.header_id == 0x436BCFFF
-    assert config.crc == ALGORITHMS["CRC-16/XMODEM"]
+    assert config.crc == ALGORITHMS["CRC-16/MODBUS"]
     assert config.crc_covers == "header+data"
     assert {n: t.ext for n, t in config.types.items()} == {
         0: ".BIN", 1: ".ERR", 2: ".TXT"}
@@ -78,7 +78,7 @@ def test_extra_header_fields_move_the_payload():
         raw["header"].append({"name": "BOARD_ID", "width": 8})
     config = config_with(change)
     assert config.header_size == 11
-    assert config.data_size == 32755
+    assert config.data_size == 8179
 
 
 def header(raw, name):

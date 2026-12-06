@@ -9,10 +9,10 @@ CONFIG = load_config()
 
 def test_round_trip():
     chunk = Chunk(counter=1, data_type=2, segment=7,
-                  data=(bytes(range(256)) * 128)[:32752] + b"end!")
+                  data=(bytes(range(256)) * 32)[:8176] + b"end!")
     assert len(chunk.data) == CONFIG.data_size
     slot = encode_chunk(chunk, CONFIG)
-    assert len(slot) == 32768
+    assert len(slot) == 8192
     assert decode_chunk(slot, CONFIG) == chunk
 
 
@@ -23,7 +23,7 @@ def test_layout_matches_the_spec():
     # Startup 1, type 2: 0000000000001 010 = 0x000A, little endian.
     assert slot[4:6] == bytes.fromhex("0A00")
     assert slot[6:10] == bytes.fromhex("07000000")
-    assert slot[10:-2] == b"\xAA" * 32756
+    assert slot[10:-2] == b"\xAA" * 8180
 
 
 def test_largest_values_fit():
@@ -71,18 +71,18 @@ def test_rejects_values_that_do_not_fit():
         encode_chunk(Chunk(8192, 0, 0, b""), CONFIG)
     with pytest.raises(ValueError, match="3 bits"):
         encode_chunk(Chunk(0, 8, 0, b""), CONFIG)
-    with pytest.raises(ValueError, match="32756"):
-        encode_chunk(Chunk(0, 0, 0, bytes(32757)), CONFIG)
+    with pytest.raises(ValueError, match="8180"):
+        encode_chunk(Chunk(0, 0, 0, bytes(8181)), CONFIG)
 
 
 def test_short_payload_is_zero_padded():
     slot = encode_chunk(Chunk(0, 0, 0, b"hi"), CONFIG)
-    assert decode_chunk(slot, CONFIG).data == b"hi".ljust(32756, b"\0")
+    assert decode_chunk(slot, CONFIG).data == b"hi".ljust(8180, b"\0")
 
 
 def test_detects_any_flipped_byte():
     slot = encode_chunk(Chunk(1, 0, 0, b"payload"), CONFIG)
-    for index in (4, 5, 9, 100, 32765, 32766, 32767):
+    for index in (4, 5, 9, 100, 8189, 8190, 8191):
         broken = bytearray(slot)
         broken[index] ^= 0x01
         with pytest.raises(ChunkError):
@@ -106,13 +106,12 @@ def test_crc_over_data_only():
 
 
 def firmware_crc(data: bytes) -> int:
-    """The bit-by-bit CRC-16 from sunshine2k.de that firmware copied."""
-    crc = 0
+    """Bit-by-bit form of the table CRC-16 in firmware (MODBUS)."""
+    crc = 0xFFFF
     for byte in data:
-        crc ^= byte << 8
+        crc ^= byte
         for _ in range(8):
-            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else crc << 1
-            crc &= 0xFFFF
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
     return crc
 
 

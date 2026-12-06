@@ -196,7 +196,7 @@ def test_write_error_on_the_first_slot_suggests_write_protection():
 
 def test_write_error_later_names_the_slot():
     plan = make_plan(4 * SIZE, CONFIG, whole=False)
-    with pytest.raises(WipeError, match=r"Writing slot 2 \(byte 65,536\)"):
+    with pytest.raises(WipeError, match=r"Writing slot 2 \(byte 16,384\)"):
         write_zeros(FailsAt(bytes(4 * SIZE), 2 * SIZE), plan)
 
 

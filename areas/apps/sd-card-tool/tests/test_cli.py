@@ -62,7 +62,7 @@ def test_cli_reports_errors(tmp_path, capsys):
 
 def test_cli_prints_default_format(capsys):
     assert main(["default-format"]) == 0
-    assert "slot_size: 32768" in capsys.readouterr().out
+    assert "slot_size: 8192" in capsys.readouterr().out
 
 
 def test_cli_groups_corrupt_slots(tmp_path, capsys):

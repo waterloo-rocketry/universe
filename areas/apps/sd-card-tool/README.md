@@ -7,7 +7,7 @@ or from card image files. Importing is not built yet.
 
 ## On-card format
 
-The card is a sequence of 32,768-byte slots. Formatting zeroes the start of
+The card is a sequence of 8,192-byte slots. Formatting zeroes the start of
 each slot. Each written slot holds one chunk:
 
 | Field           | Size         | Purpose                                  |
@@ -15,7 +15,7 @@ each slot. Each written slot holds one chunk:
 | HEADER_ID       | 32 bits      | Magic value marking a log chunk          |
 | FILE_ID         | 16 bits      | 13-bit startup counter + 3-bit data type |
 | SEGMENT_COUNTER | 32 bits      | Position of the chunk within its file    |
-| Data            | 32,756 bytes | Payload                                  |
+| Data            | 8,180 bytes  | Payload                                  |
 | CRC             | 16 bits      | CRC-16 over header + data                |
 
 A file is every chunk with the same startup counter and data type.

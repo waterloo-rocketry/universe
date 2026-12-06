@@ -3,7 +3,8 @@
 Command-line tool for Waterloo Rocketry's append-only SD card log format.
 
 Status: it formats SD cards and exports the logged files from them (macOS),
-or from card image files. Importing is not built yet.
+or from card image files. It can also import a local file into a card image;
+importing to a real card is not built yet.
 
 ## On-card format
 
@@ -111,6 +112,24 @@ The same safety checks as export apply. The tool also shows the card's name
 and size and asks you to type the disk name (e.g. `disk4`) before it writes
 anything; pass `--confirm disk4` to answer in advance. The card is unmounted
 first so nothing else writes to it.
+
+## Import
+
+Append a local file to a card image file:
+
+```sh
+uv run sd-card-tool import 00001.TXT card.img
+```
+
+The file's name gives its startup counter (five digits) and data type (the
+extension). The tool asks you to type the image's file name before it writes;
+pass `--confirm card.img` to answer in advance, or `--format` to use your own
+format file.
+
+Chunks are appended after the last used slot, including corrupt ones, and
+segment counters start at 0. Nothing is written if the file is empty, does not
+fit, is already on the card, or has an older startup counter than the latest
+one there. The last chunk is padded with zeros, which export keeps.
 
 ## Development
 

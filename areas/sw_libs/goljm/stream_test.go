@@ -32,6 +32,12 @@ func TestDemoDeviceCannotStream(t *testing.T) {
 	}
 }
 
+func TestStopStreamWithNoStream(t *testing.T) {
+	if err := openDemo(t).StopStream(); err != nil {
+		t.Errorf("got %v, want nil", err)
+	}
+}
+
 func TestReadStreamAfterClose(t *testing.T) {
 	if _, err := openClosedDemo(t).ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
 		t.Errorf("got %v, want %v", err, goljm.ErrStreamNotInitialized)
@@ -87,9 +93,7 @@ func TestStreamOnT7(t *testing.T) {
 			t.Fatalf("got %d values, want %d", len(batch.Values), 2*scansPerRead)
 		}
 	}
-	if err := device.StopStream(); err != nil {
-		t.Fatal(err)
-	}
+	stopStreamTwice(t, device)
 	if _, err := device.ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
 		t.Errorf("ReadStream after StopStream: got %v, want %v", err, goljm.ErrStreamNotInitialized)
 	}
@@ -105,5 +109,31 @@ func TestStreamOnT7(t *testing.T) {
 	}
 	if _, err := device.ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
 		t.Errorf("ReadStream after CloseAll: got %v, want %v", err, goljm.ErrStreamNotInitialized)
+	}
+	stopLeftoverStream(t)
+}
+
+// stopStreamTwice checks that StopStream succeeds both on a running stream and on none:
+// the second call finds no stream, which a T7 reports as STREAM_NOT_RUNNING.
+func stopStreamTwice(t *testing.T, device *goljm.Device) {
+	t.Helper()
+	for range 2 {
+		if err := device.StopStream(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// stopLeftoverStream stops, from a new handle, the stream that CloseAll may have left running,
+// as a program recovering from STREAM_IS_ACTIVE would.
+func stopLeftoverStream(t *testing.T) {
+	t.Helper()
+	device, err := goljm.OpenS("T7", "USB", goljm.IdentifierAny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer device.Close()
+	if err := device.StopStream(); err != nil {
+		t.Fatal(err)
 	}
 }

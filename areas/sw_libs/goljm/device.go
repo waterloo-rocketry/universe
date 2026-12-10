@@ -5,6 +5,7 @@ package goljm
 import (
 	"net/netip"
 	"sync"
+	"sync/atomic"
 
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
 )
@@ -20,11 +21,12 @@ const closedHandle = -1
 type Device struct {
 	handle int32
 
-	// streamMutex serializes stream calls, so ReadStream can't use a buffer sized
-	// for a stream that another goroutine has since replaced.
+	// streamMutex is a guard against misuse from several goroutines: it keeps StartStream
+	// from replacing the stream while ReadStream has LJM fill a buffer sized for the old one.
+	// StopStream and Close don't take it, so they never wait for a read.
 	streamMutex sync.Mutex
 	// streamValuesPerRead is the values in one ReadStream, or 0 with no stream running.
-	streamValuesPerRead int
+	streamValuesPerRead atomic.Int64
 }
 
 // OpenS opens a device (LJM_OpenS). The arguments are not case-sensitive.
@@ -103,13 +105,11 @@ func (d *Device) Info() (HandleInfo, error) {
 // Close is not safe to call while another call uses d. LJM can give the same handle
 // number to a later Open.
 func (d *Device) Close() error {
-	d.streamMutex.Lock()
-	defer d.streamMutex.Unlock()
-	d.streamValuesPerRead = 0
 	err := check(ljmClose(d.handle))
 	if failed(err) {
 		return err
 	}
+	d.streamValuesPerRead.Store(0)
 	// On a warning LJM still closed the device, so d must not reach the next one to get its handle.
 	d.handle = closedHandle
 	untrack(d)
@@ -131,10 +131,8 @@ func CloseAll() error {
 	err := check(ljmCloseAll())
 	// Even if LJM failed: a later Open can reuse a handle number.
 	for d := range devices {
-		d.streamMutex.Lock()
-		d.streamValuesPerRead = 0
+		d.streamValuesPerRead.Store(0)
 		d.handle = closedHandle
-		d.streamMutex.Unlock()
 	}
 	return err
 }

@@ -72,3 +72,35 @@ const (
 
 // DefaultUnitID is LJM_DEFAULT_UNIT_ID, the Modbus unit ID for MBFBComm.
 const DefaultUnitID = 1
+
+// LogLevel is a level for Log and the LJM_DEBUG_LOG_LEVEL library config.
+type LogLevel int32
+
+// Log levels, from LabJackM.h.
+const (
+	LogStreamPacket LogLevel = 1
+	LogTrace        LogLevel = 2
+	LogDebug        LogLevel = 4
+	LogInfo         LogLevel = 6
+	LogPacket       LogLevel = 7
+	LogWarning      LogLevel = 8
+	LogUser         LogLevel = 9
+	LogError        LogLevel = 10
+	LogFatal        LogLevel = 12
+)
+
+// ThermocoupleType is a thermocouple type for TCVoltsToTemp.
+type ThermocoupleType int32
+
+// Thermocouple types, from LabJackM.h.
+const (
+	ThermocoupleB ThermocoupleType = 6001
+	ThermocoupleE ThermocoupleType = 6002
+	ThermocoupleJ ThermocoupleType = 6003
+	ThermocoupleK ThermocoupleType = 6004
+	ThermocoupleN ThermocoupleType = 6005
+	ThermocoupleR ThermocoupleType = 6006
+	ThermocoupleS ThermocoupleType = 6007
+	ThermocoupleT ThermocoupleType = 6008
+	ThermocoupleC ThermocoupleType = 6009
+)

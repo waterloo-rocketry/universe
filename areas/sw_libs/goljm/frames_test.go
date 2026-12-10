@@ -40,7 +40,7 @@ func TestReadAndWriteSeveralAddressesOnDemoDevice(t *testing.T) {
 
 func TestMixedFramesReturnReadsInFrameOrder(t *testing.T) {
 	device := openDemo(t)
-	results, err := device.Names([]Frame{
+	results, err := device.Names([]NameFrame{
 		{Name: "DAC0", Write: true, Values: []float64{1.5}},
 		{Name: "AIN0", Count: 3},
 		{Name: "SERIAL_NUMBER", Count: 1},
@@ -59,7 +59,7 @@ func TestUnknownNameIsReportedBeforeAnyIO(t *testing.T) {
 	if !errors.Is(err, ErrInvalidName) {
 		t.Errorf("ReadNames: got %v, want %v", err, ErrInvalidName)
 	}
-	_, err = device.Names([]Frame{{Name: "NOT_A_REGISTER", Count: 1}})
+	_, err = device.Names([]NameFrame{{Name: "NOT_A_REGISTER", Count: 1}})
 	if !errors.Is(err, ErrInvalidName) {
 		t.Errorf("Names: got %v, want %v", err, ErrInvalidName)
 	}
@@ -74,6 +74,10 @@ func TestFrameArgumentsAreValidatedBeforeLJM(t *testing.T) {
 		"read of zero values":   second(device.Addresses([]Frame{{Register: Register{0, TypeFloat32}}})),
 		"write of no values":    second(device.Addresses([]Frame{{Register: Register{1000, TypeFloat32}, Write: true}})),
 		"no frames":             second(device.Addresses(nil)),
+		"no name frames":        second(device.Names(nil)),
+		"no names":              second(device.ReadNames(nil)),
+		"fewer values by name":  device.WriteNames([]string{"DAC0"}, nil),
+		"count past C int":      second(device.Addresses([]Frame{{Register: Register{0, TypeFloat32}, Count: 1 << 31}})),
 		"read of no registers":  second(device.ReadAddresses(nil)),
 		"read address too high": second(device.ReadAddresses([]Register{{70000, TypeFloat32}})),
 	}

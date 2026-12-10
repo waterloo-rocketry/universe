@@ -5,6 +5,7 @@ package goljm
 import (
 	"errors"
 	"fmt"
+	"math"
 )
 
 // Register is a Modbus register address and its data type, as NameToAddress returns them.
@@ -13,12 +14,18 @@ type Register struct {
 	Type    DataType
 }
 
-// Frame is one read or write in a call to Device.Addresses or Device.Names.
+// Frame is one read or write in a call to Device.Addresses.
 type Frame struct {
-	// Name is the register name, for Device.Names.
-	Name string
-	// Register is the register, for Device.Addresses.
 	Register Register
+	// Write is true to write Values, and false to read Count values.
+	Write  bool
+	Values []float64
+	Count  int
+}
+
+// NameFrame is one read or write in a call to Device.Names.
+type NameFrame struct {
+	Name string
 	// Write is true to write Values, and false to read Count values.
 	Write  bool
 	Values []float64
@@ -73,6 +80,9 @@ func (d *Device) WriteAddresses(registers []Register, values []float64) error {
 // ReadNames reads one value from each named register.
 // Names are looked up locally first, then read in one request where LJM can.
 func (d *Device) ReadNames(names []string) ([]float64, error) {
+	if len(names) == 0 {
+		return nil, errors.New("goljm: ReadNames needs at least one name")
+	}
 	registers, err := NamesToAddresses(names)
 	if err != nil {
 		return nil, err
@@ -82,6 +92,9 @@ func (d *Device) ReadNames(names []string) ([]float64, error) {
 
 // WriteNames writes values[i] to the register named names[i].
 func (d *Device) WriteNames(names []string, values []float64) error {
+	if len(names) == 0 || len(names) != len(values) {
+		return fmt.Errorf("goljm: WriteNames needs one value per name, got %d names and %d values", len(names), len(values))
+	}
 	registers, err := NamesToAddresses(names)
 	if err != nil {
 		return err
@@ -128,16 +141,18 @@ func (d *Device) Addresses(frames []Frame) ([][]float64, error) {
 	return splitReads(frames, values), err
 }
 
-// Names is Addresses using each frame's Name. Names are looked up locally first.
-func (d *Device) Names(frames []Frame) ([][]float64, error) {
+// Names is Addresses with register names. Names are looked up locally first.
+func (d *Device) Names(frames []NameFrame) ([][]float64, error) {
+	if len(frames) == 0 {
+		return nil, errors.New("goljm: Names needs at least one frame")
+	}
 	resolved := make([]Frame, len(frames))
 	for i, frame := range frames {
 		address, dataType, err := NameToAddress(frame.Name)
 		if err != nil {
 			return nil, fmt.Errorf("goljm: register %q: %w", frame.Name, err)
 		}
-		frame.Register = Register{Address: address, Type: dataType}
-		resolved[i] = frame
+		resolved[i] = Frame{Register: Register{Address: address, Type: dataType}, Write: frame.Write, Values: frame.Values, Count: frame.Count}
 	}
 	return d.Addresses(resolved)
 }
@@ -148,8 +163,8 @@ func (f Frame) valueCount() (int, error) {
 	if f.Write {
 		count = len(f.Values)
 	}
-	if count <= 0 {
-		return 0, errors.New("needs at least one value")
+	if count <= 0 || count > math.MaxInt32 {
+		return 0, fmt.Errorf("moves %d values, want 1 to %d", count, math.MaxInt32)
 	}
 	return count, nil
 }

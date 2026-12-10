@@ -3,7 +3,6 @@
 package goljm
 
 import (
-	"errors"
 	"fmt"
 	"math"
 )
@@ -17,17 +16,7 @@ const (
 	ScanNotRead = -8888.0
 )
 
-// errStreamReplaced reports a Read or Stop on a Stream that is no longer the device's stream.
-var errStreamReplaced = errors.New("goljm: stream was stopped or replaced")
-
-// Stream is a running stream on a device, from Device.StartStream.
-// Read it from one goroutine. Stop may be called from another; it waits for a Read in progress.
-type Stream struct {
-	device        *Device
-	valuesPerRead int
-}
-
-// StreamBatch is the data from one Stream.Read.
+// StreamBatch is the data from one Device.ReadStream.
 type StreamBatch struct {
 	// Values holds scansPerRead scans, each with one value per scan-list address, in scan-list order.
 	Values []float64
@@ -40,10 +29,11 @@ type StreamBatch struct {
 // StartStream starts streaming the scan list's addresses at scanRate scans per second.
 // It returns the rate the device actually runs at, which can differ from scanRate.
 // Configure the inputs (range, resolution and so on) by writing registers first.
-func (d *Device) StartStream(scanList []int, scansPerRead int, scanRate float64) (*Stream, float64, error) {
+// Read the data with ReadStream from one goroutine; StopStream may be called from another.
+func (d *Device) StartStream(scanList []int, scansPerRead int, scanRate float64) (float64, error) {
 	addresses, err := checkScan(scanList, scansPerRead)
 	if err != nil {
-		return nil, 0, err
+		return 0, err
 	}
 	d.streamMutex.Lock()
 	defer d.streamMutex.Unlock()
@@ -51,22 +41,22 @@ func (d *Device) StartStream(scanList []int, scansPerRead int, scanRate float64)
 	code := ljmEStreamStart(d.handle, int32(scansPerRead), int32(len(addresses)), &addresses[0], &actualRate)
 	err = check(code)
 	if failed(err) {
-		return nil, 0, err
+		return 0, err
 	}
-	d.stream = &Stream{device: d, valuesPerRead: scansPerRead * len(addresses)}
-	return d.stream, actualRate, err
+	d.streamValuesPerRead = scansPerRead * len(addresses)
+	return actualRate, err
 }
 
-// Read waits for the next scansPerRead scans and returns them.
+// ReadStream waits for the next scansPerRead scans of the running stream and returns them.
 // A lost scan holds DummyValue in each of its values.
-func (s *Stream) Read() (StreamBatch, error) {
-	d := s.device
+// With no stream running, it returns ErrStreamNotInitialized.
+func (d *Device) ReadStream() (StreamBatch, error) {
 	d.streamMutex.Lock()
 	defer d.streamMutex.Unlock()
-	if d.stream != s {
-		return StreamBatch{}, errStreamReplaced
+	if d.streamValuesPerRead == 0 {
+		return StreamBatch{}, ErrStreamNotInitialized
 	}
-	values := make([]float64, s.valuesPerRead)
+	values := make([]float64, d.streamValuesPerRead)
 	var deviceBacklog, ljmBacklog int32
 	err := check(ljmEStreamRead(d.handle, &values[0], &deviceBacklog, &ljmBacklog))
 	if failed(err) {
@@ -75,17 +65,13 @@ func (s *Stream) Read() (StreamBatch, error) {
 	return StreamBatch{Values: values, DeviceBacklog: int(deviceBacklog), LJMBacklog: int(ljmBacklog)}, err
 }
 
-// Stop stops the stream. Data that LJM already collected is lost.
-// It waits for a Read in progress, up to LJM's stream read timeout.
-// The Stream is released even if LJM returns an error, so a new StartStream can follow.
-func (s *Stream) Stop() error {
-	d := s.device
+// StopStream stops the stream. Data that LJM already collected is lost.
+// It waits for a ReadStream in progress, up to LJM's stream read timeout.
+// The stream is released even if LJM returns an error, so a new StartStream can follow.
+func (d *Device) StopStream() error {
 	d.streamMutex.Lock()
 	defer d.streamMutex.Unlock()
-	if d.stream != s {
-		return errStreamReplaced
-	}
-	d.stream = nil
+	d.streamValuesPerRead = 0
 	return check(ljmEStreamStop(d.handle))
 }
 

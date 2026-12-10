@@ -41,12 +41,61 @@ func TestListAllExtended(t *testing.T) {
 	}
 }
 
-func TestListAllExtendedRejectsEmptyQuery(t *testing.T) {
+func TestListAllExtendedRejectsBadQueries(t *testing.T) {
 	if _, err := ListAllExtended(DeviceAny, ConnectionUSB, nil, 4); err == nil {
 		t.Error("no queries: got nil error")
 	}
 	if _, err := ListAllExtended(DeviceAny, ConnectionUSB, []RegisterQuery{{60028, 2}}, 0); err == nil {
 		t.Error("maxFound 0: got nil error")
+	}
+	for _, query := range []RegisterQuery{{60028, 0}, {60028, -4}, {-1, 2}, {70000, 2}, {0, 1 << 20}} {
+		if _, err := ListAllExtended(DeviceAny, ConnectionUSB, []RegisterQuery{{0, 2}, query}, 4); err == nil {
+			t.Errorf("query %+v: got nil error", query)
+		}
+	}
+}
+
+func TestDeviceListSplitsRegistersPerDevice(t *testing.T) {
+	list := deviceList{
+		found:           2,
+		deviceTypes:     []int32{7, 7},
+		connectionTypes: []int32{1, 1},
+		serialNumbers:   []int32{1, 2},
+		ipAddresses:     []int32{0, 0},
+		registers:       []byte{1, 2, 3, 4},
+		bytesPerDevice:  2,
+	}
+	devices, err := list.devices(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(devices[0].Registers) != "\x01\x02" || string(devices[1].Registers) != "\x03\x04" {
+		t.Fatalf("got registers %v and %v, want [1 2] and [3 4]", devices[0].Registers, devices[1].Registers)
+	}
+	_ = append(devices[0].Registers, 9)
+	if devices[1].Registers[0] != 3 {
+		t.Error("appending to one device's registers changed the next device's")
+	}
+}
+
+func TestDeviceListBoundsLJMCount(t *testing.T) {
+	list := deviceList{found: 5}
+	list.allocate(2)
+	if devices, _ := list.devices(0); len(devices) != 2 {
+		t.Errorf("found 5 with room for 2: got %d devices, want 2", len(devices))
+	}
+	list.found = -1
+	if devices, _ := list.devices(0); len(devices) != 0 {
+		t.Errorf("found -1: got %d devices, want 0", len(devices))
+	}
+}
+
+func TestDeviceListKeepsDevicesOnWarning(t *testing.T) {
+	list := deviceList{found: 1}
+	list.allocate(1)
+	devices, err := list.devices(int32(ErrFramesOmittedDueToPacketSize))
+	if len(devices) != 1 || !errors.Is(err, ErrFramesOmittedDueToPacketSize) {
+		t.Errorf("got %d devices and %v, want 1 device and the warning", len(devices), err)
 	}
 }
 

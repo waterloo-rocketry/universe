@@ -3,7 +3,9 @@
 package goljm
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"unsafe"
 )
@@ -60,7 +62,7 @@ type RegisterQuery struct {
 // returning at most maxFound devices.
 func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queries []RegisterQuery, maxFound int) ([]FoundDevice, error) {
 	if len(queries) == 0 || maxFound <= 0 {
-		return nil, fmt.Errorf("goljm: ListAllExtended needs at least one query and maxFound > 0")
+		return nil, errors.New("goljm: ListAllExtended needs at least one query and maxFound > 0")
 	}
 	if err := Load(); err != nil {
 		return nil, err
@@ -69,27 +71,34 @@ func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queri
 	counts := make([]int32, len(queries))
 	registersPerDevice := 0
 	for i, query := range queries {
+		// LJM sizes its writes from these counts, so a bad one would overrun the buffer below.
+		if query.Count <= 0 || query.Count > maxRegisterQuery || query.Address < 0 || query.Address > math.MaxUint16 {
+			return nil, fmt.Errorf("goljm: ListAllExtended query %d: invalid %+v", i, query)
+		}
 		addresses[i], counts[i] = int32(query.Address), int32(query.Count)
 		registersPerDevice += query.Count
 	}
-	bytesPerDevice := registersPerDevice * bytesPerRegister
 	var list deviceList
 	list.allocate(maxFound)
-	registers := make([]byte, max(maxFound*bytesPerDevice, 1)) // &registers[0] needs one byte even for empty reads
+	list.bytesPerDevice = registersPerDevice * bytesPerRegister
+	list.registers = make([]byte, maxFound*list.bytesPerDevice)
 	code := ljmListAllExtended(int32(deviceType), int32(connectionType), int32(len(queries)), &addresses[0], &counts[0],
 		int32(maxFound), &list.found, &list.deviceTypes[0], &list.connectionTypes[0], &list.serialNumbers[0], &list.ipAddresses[0],
-		&registers[0])
-	devices, err := list.devices(code)
-	for i := range devices {
-		devices[i].Registers = registers[i*bytesPerDevice : (i+1)*bytesPerDevice]
-	}
-	return devices, err
+		&list.registers[0])
+	return list.devices(code)
 }
+
+// maxRegisterQuery caps one RegisterQuery, so the buffer size can't overflow.
+// No Modbus register range is larger than the 65536-register address space.
+const maxRegisterQuery = math.MaxUint16 + 1
 
 // deviceList holds the arrays that LJM's list functions fill in.
 type deviceList struct {
 	found                                                    int32
 	deviceTypes, connectionTypes, serialNumbers, ipAddresses []int32
+	// registers holds bytesPerDevice bytes per device, for ListAllExtended only.
+	registers      []byte
+	bytesPerDevice int
 }
 
 func (l *deviceList) allocate(size int) {
@@ -99,11 +108,15 @@ func (l *deviceList) allocate(size int) {
 	l.ipAddresses = make([]int32, size)
 }
 
+// devices converts what LJM found. It returns devices alongside a warning, and none with other errors.
 func (l *deviceList) devices(code int32) ([]FoundDevice, error) {
-	if err := check(code); err != nil {
+	err := check(code)
+	var ljmError Error
+	if err != nil && !(errors.As(err, &ljmError) && ljmError.IsWarning()) {
 		return nil, err
 	}
-	devices := make([]FoundDevice, l.found)
+	// Don't trust LJM's count past the arrays it filled.
+	devices := make([]FoundDevice, min(max(int(l.found), 0), len(l.deviceTypes)))
 	for i := range devices {
 		devices[i] = FoundDevice{
 			DeviceType:     DeviceType(l.deviceTypes[i]),
@@ -111,8 +124,12 @@ func (l *deviceList) devices(code int32) ([]FoundDevice, error) {
 			SerialNumber:   int(l.serialNumbers[i]),
 			IPAddress:      ipFromNumber(uint32(l.ipAddresses[i])),
 		}
+		if l.registers != nil {
+			start, end := i*l.bytesPerDevice, (i+1)*l.bytesPerDevice
+			devices[i].Registers = l.registers[start:end:end] // capped, so an append can't overwrite the next device
+		}
 	}
-	return devices, nil
+	return devices, err
 }
 
 // SpecificIPsInfo returns LJM's JSON report on parsing its specific IPs file (LJM_SPECIFIC_IPS_FILE).

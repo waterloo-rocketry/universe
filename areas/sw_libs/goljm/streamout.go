@@ -5,7 +5,7 @@ package goljm
 import "fmt"
 
 // The stream-out calls don't take the device's stream lock, so a goroutine can keep
-// a stream-out queue full while another blocks in Stream.Read.
+// a stream-out queue full while another blocks in ReadStream.
 
 // streamOutCount is how many stream-outs a T-series device has.
 const streamOutCount = 4

@@ -60,6 +60,3 @@ const (
 	// TypeInvalid marks an address that LJM doesn't know (LJM_INVALID_NAME_ADDRESS).
 	TypeInvalid DataType = -1
 )
-
-// maxStringLength is LJM_STRING_MAX_SIZE, the longest string register value, without its NUL.
-const maxStringLength = 49

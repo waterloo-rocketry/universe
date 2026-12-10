@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"strings"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
 )
 
 // ReadNameArray reads count values from one register, such as a stream-out buffer.
@@ -115,9 +117,9 @@ func (d *Device) ReadNameString(name string) (string, error) {
 	if err := checkStringRegister(name); err != nil {
 		return "", err
 	}
-	buffer := make([]byte, maxStringLength+1)
-	err := check(ljmEReadNameString(d.handle, name, &buffer[0])) // before cString reads the buffer
-	return returnUnlessFailed(cString(buffer), err)
+	buffer := make([]byte, cabi.MaxStringLength+1)
+	err := check(ljmEReadNameString(d.handle, name, &buffer[0])) // before cabi.String reads the buffer
+	return returnUnlessFailed(cabi.String(buffer), err)
 }
 
 // ReadAddressString is ReadNameString by address. LJM doesn't check the register's type.
@@ -126,9 +128,9 @@ func (d *Device) ReadAddressString(address int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	buffer := make([]byte, maxStringLength+1)
-	err = check(ljmEReadAddressString(d.handle, cAddress, &buffer[0])) // before cString reads the buffer
-	return returnUnlessFailed(cString(buffer), err)
+	buffer := make([]byte, cabi.MaxStringLength+1)
+	err = check(ljmEReadAddressString(d.handle, cAddress, &buffer[0])) // before cabi.String reads the buffer
+	return returnUnlessFailed(cabi.String(buffer), err)
 }
 
 // WriteNameString writes a string register. The text must be at most 49 bytes, without NUL bytes.
@@ -178,8 +180,8 @@ func checkCount(count int) error {
 }
 
 func checkString(text string) error {
-	if len(text) > maxStringLength || strings.IndexByte(text, 0) >= 0 {
-		return fmt.Errorf("goljm: string of %d bytes must be at most %d bytes, without NUL bytes", len(text), maxStringLength)
+	if len(text) > cabi.MaxStringLength || strings.IndexByte(text, 0) >= 0 {
+		return fmt.Errorf("goljm: string of %d bytes must be at most %d bytes, without NUL bytes", len(text), cabi.MaxStringLength)
 	}
 	return nil
 }

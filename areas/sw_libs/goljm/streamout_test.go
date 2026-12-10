@@ -1,15 +1,17 @@
 //go:build darwin || linux || windows
 
-package goljm
+package goljm_test
 
 import (
 	"errors"
 	"testing"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
 )
 
 const dac0 = 1000
 
-func TestStreamOutOnDemoDevice(t *testing.T) {
+func TestAperiodicStreamOutOnDemoDevice(t *testing.T) {
 	device := openDemo(t)
 	if err := device.InitializeAperiodicStreamOut(0, dac0, 1000); err != nil {
 		t.Fatal(err)
@@ -18,24 +20,32 @@ func TestStreamOutOnDemoDevice(t *testing.T) {
 	if err != nil || room <= 0 {
 		t.Errorf("WriteAperiodicStreamOut = %d, %v; want room left in the queue", room, err)
 	}
-	if err := device.PeriodicStreamOut(1, dac0, 1000, []float64{0, 2.5, 5, 2.5}); err != nil {
+}
+
+func TestPeriodicStreamOutOnDemoDevice(t *testing.T) {
+	if err := openDemo(t).PeriodicStreamOut(1, dac0, 1000, []float64{0, 2.5, 5, 2.5}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestStreamOutArgumentsAreValidatedBeforeLJM(t *testing.T) {
-	device := &Device{handle: closedHandle} // reaching LJM would give ErrDeviceNotOpen instead
-	checks := map[string]error{
-		"index too high":  device.InitializeAperiodicStreamOut(4, dac0, 1000),
-		"negative index":  second(device.WriteAperiodicStreamOut(-1, []float64{1})),
-		"no values":       second(device.WriteAperiodicStreamOut(0, nil)),
-		"bad target":      device.PeriodicStreamOut(0, 70000, 1000, []float64{1}),
-		"no wave":         device.PeriodicStreamOut(0, dac0, 1000, nil),
-		"bad init target": device.InitializeAperiodicStreamOut(0, -1, 1000),
+	tests := []struct {
+		name string
+		call func(*goljm.Device) error
+	}{
+		{"index too high", func(d *goljm.Device) error { return d.InitializeAperiodicStreamOut(4, dac0, 1000) }},
+		{"bad init target", func(d *goljm.Device) error { return d.InitializeAperiodicStreamOut(0, -1, 1000) }},
+		{"negative index", func(d *goljm.Device) error { _, err := d.WriteAperiodicStreamOut(-1, []float64{1}); return err }},
+		{"no values", func(d *goljm.Device) error { _, err := d.WriteAperiodicStreamOut(0, nil); return err }},
+		{"bad target", func(d *goljm.Device) error { return d.PeriodicStreamOut(0, 70000, 1000, []float64{1}) }},
+		{"no wave", func(d *goljm.Device) error { return d.PeriodicStreamOut(0, dac0, 1000, nil) }},
 	}
-	for name, err := range checks {
-		if err == nil || errors.Is(err, ErrDeviceNotOpen) {
-			t.Errorf("%s: got %v, want a validation error", name, err)
-		}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Reaching LJM with a closed device would give ErrDeviceNotOpen instead.
+			if err := test.call(openClosedDemo(t)); err == nil || errors.Is(err, goljm.ErrDeviceNotOpen) {
+				t.Errorf("got %v, want a validation error", err)
+			}
+		})
 	}
 }

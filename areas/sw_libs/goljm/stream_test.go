@@ -43,9 +43,18 @@ func TestStreamArgumentsAreValidatedBeforeLJM(t *testing.T) {
 func third[T, U any](_ T, _ U, err error) error { return err }
 
 func TestReadStreamWithoutStream(t *testing.T) {
-	device := &Device{handle: closedHandle} // reaching LJM would give ErrDeviceNotOpen instead
+	device := openDemo(t)
 	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
 		t.Errorf("ReadStream: got %v, want %v", err, ErrStreamNotInitialized)
+	}
+	if err := device.StopStream(); err != nil {
+		t.Errorf("StopStream with no stream: got %v, want nil", err)
+	}
+	if err := device.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
+		t.Errorf("ReadStream after Close: got %v, want %v", err, ErrStreamNotInitialized)
 	}
 }
 

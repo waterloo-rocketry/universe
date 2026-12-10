@@ -10,34 +10,38 @@ defaults:
   run:
     working-directory: areas/sw_libs/goljm
 
+env:
+  GOTOOLCHAIN: local # don't let go switch to a newer version
+
 jobs:
-  min-go:
-    # Build and test on the minimum Go in go.mod, so we don't use anything newer
-    name: Build and test (minimum Go)
+  lint:
+    # Lints don't depend on the runner's OS: vet covers every platform with GOOS.
+    name: Lint
     runs-on: ubuntu-latest
-    env:
-      GOTOOLCHAIN: local # don't let go switch to a newer version
     steps:
       - uses: actions/checkout@v4
-      - name: Read minimum Go version from go.mod
-        id: min
-        run: echo "version=$(sed -n 's/^go //p' go.mod)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v5
         with:
-          go-version: ${{ steps.min.outputs.version }}
-          cache: false
-      - name: Check formatting
-        run: test -z "$(gofmt -l .)"
-      - name: Vet
-        run: go vet ./...
-      - name: Vet other platforms
-        run: GOOS=darwin go vet ./... && GOOS=windows go vet ./...
-      # 15 is SonarQube's default limit for cognitive complexity, and a common gocyclo limit
-      - name: Cyclomatic complexity
-        run: go run github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0 -over 15 .
-      - name: Cognitive complexity
-        run: go run github.com/uudashr/gocognit/cmd/gocognit@v1.3.0 -over 15 .
-      - name: Build
-        run: go build ./...
+          go-version-file: areas/sw_libs/goljm/go.mod
+          cache-dependency-path: areas/sw_libs/goljm/go.sum
+      - run: make lint
+
+  test:
+    # Test on the minimum Go in go.mod, so we don't use anything newer,
+    # on each OS, since each loads LJM its own way.
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      CGO_ENABLED: "1" # -race needs cgo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: areas/sw_libs/goljm/go.mod
+          cache-dependency-path: areas/sw_libs/goljm/go.sum
       - name: Test
-        run: go test ./...
+        run: go test -race -count=1 ./...

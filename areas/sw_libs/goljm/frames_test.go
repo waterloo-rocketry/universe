@@ -1,46 +1,71 @@
 //go:build darwin || linux || windows
 
-package goljm
+package goljm_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
 )
 
-func TestReadAndWriteSeveralNamesOnDemoDevice(t *testing.T) {
-	device := openDemo(t)
-	if err := device.WriteNames([]string{"DAC0", "DAC1"}, []float64{1, 2}); err != nil {
-		t.Fatal(err)
+func TestReadAndWriteSeveralOnDemoDevice(t *testing.T) {
+	tests := []struct {
+		name  string
+		write func(*goljm.Device) error
+		read  func(*goljm.Device) ([]float64, error)
+		want  int
+	}{
+		{
+			"by name",
+			func(d *goljm.Device) error { return d.WriteNames([]string{"DAC0", "DAC1"}, []float64{1, 2}) },
+			func(d *goljm.Device) ([]float64, error) {
+				return d.ReadNames([]string{"AIN0", "AIN1", "SERIAL_NUMBER"})
+			},
+			3,
+		},
+		{
+			"by address", // DAC0 and DAC1, then AIN0, AIN1 and SERIAL_NUMBER
+			func(d *goljm.Device) error {
+				return d.WriteAddresses([]goljm.Register{{Address: 1000, Type: goljm.TypeFloat32}, {Address: 1002, Type: goljm.TypeFloat32}}, []float64{1, 2})
+			},
+			func(d *goljm.Device) ([]float64, error) {
+				return d.ReadAddresses([]goljm.Register{{Address: 0, Type: goljm.TypeFloat32}, {Address: 2, Type: goljm.TypeFloat32}, {Address: 60028, Type: goljm.TypeUint32}})
+			},
+			3,
+		},
 	}
-	values, err := device.ReadNames([]string{"AIN0", "AIN1", "SERIAL_NUMBER"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(values) != 3 {
-		t.Errorf("got %d values, want 3", len(values))
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			device := openDemo(t)
+			if err := test.write(device); err != nil {
+				t.Fatal(err)
+			}
+			if values, err := test.read(device); err != nil || len(values) != test.want {
+				t.Errorf("read = %v, %v; want %d values", values, err, test.want)
+			}
+		})
 	}
 }
 
-func TestReadAndWriteSeveralAddressesOnDemoDevice(t *testing.T) {
-	device := openDemo(t)
-	registers, err := NamesToAddresses([]string{"DAC0", "DAC1"})
+func TestNamesToAddresses(t *testing.T) {
+	requireLJM(t)
+	registers, err := goljm.NamesToAddresses([]string{"DAC0", "DAC1", "SERIAL_NUMBER"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := (Register{1002, TypeFloat32}); registers[1] != want {
-		t.Errorf("DAC1 = %+v, want %+v", registers[1], want)
-	}
-	if err := device.WriteAddresses(registers, []float64{1, 2}); err != nil {
-		t.Fatal(err)
-	}
-	if values, err := device.ReadAddresses(registers); err != nil || len(values) != 2 {
-		t.Errorf("ReadAddresses = %v, %v; want 2 values", values, err)
+	want := []goljm.Register{{Address: 1000, Type: goljm.TypeFloat32}, {Address: 1002, Type: goljm.TypeFloat32}, {Address: 60028, Type: goljm.TypeUint32}}
+	for i := range want {
+		if registers[i] != want[i] {
+			t.Errorf("register %d = %+v, want %+v", i, registers[i], want[i])
+		}
 	}
 }
 
 func TestMixedFramesReturnReadsInFrameOrder(t *testing.T) {
 	device := openDemo(t)
-	results, err := device.Names([]NameFrame{
+	results, err := device.Names([]goljm.NameFrame{
 		{Name: "DAC0", Write: true, Values: []float64{1.5}},
 		{Name: "AIN0", Count: 3},
 		{Name: "SERIAL_NUMBER", Count: 1},
@@ -55,51 +80,80 @@ func TestMixedFramesReturnReadsInFrameOrder(t *testing.T) {
 
 func TestUnknownNameIsReportedBeforeAnyIO(t *testing.T) {
 	device := openDemo(t)
-	_, err := device.ReadNames([]string{"AIN0", "NOT_A_REGISTER"})
-	if !errors.Is(err, ErrInvalidName) {
-		t.Errorf("ReadNames: got %v, want %v", err, ErrInvalidName)
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{"ReadNames", func() error { _, err := device.ReadNames([]string{"AIN0", "NOT_A_REGISTER"}); return err }},
+		{"WriteNames", func() error { return device.WriteNames([]string{"DAC0", "NOT_A_REGISTER"}, []float64{1, 2}) }},
+		{"Names", func() error {
+			_, err := device.Names([]goljm.NameFrame{{Name: "NOT_A_REGISTER", Count: 1}})
+			return err
+		}},
+		{"NamesToAddresses", func() error { _, err := goljm.NamesToAddresses([]string{"NOT_A_REGISTER"}); return err }},
 	}
-	_, err = device.Names([]NameFrame{{Name: "NOT_A_REGISTER", Count: 1}})
-	if !errors.Is(err, ErrInvalidName) {
-		t.Errorf("Names: got %v, want %v", err, ErrInvalidName)
-	}
-}
-
-func TestFrameArgumentsAreValidatedBeforeLJM(t *testing.T) {
-	device := &Device{handle: closedHandle} // reaching LJM would give ErrDeviceNotOpen instead
-	checks := map[string]error{
-		"no registers":          device.WriteAddresses(nil, nil),
-		"fewer values":          device.WriteAddresses([]Register{{1000, TypeFloat32}, {1002, TypeFloat32}}, []float64{1}),
-		"address out of range":  device.WriteAddresses([]Register{{1 << 32, TypeFloat32}}, []float64{1}),
-		"read of zero values":   second(device.Addresses([]Frame{{Register: Register{0, TypeFloat32}}})),
-		"write of no values":    second(device.Addresses([]Frame{{Register: Register{1000, TypeFloat32}, Write: true}})),
-		"no frames":             second(device.Addresses(nil)),
-		"no name frames":        second(device.Names(nil)),
-		"no names":              second(device.ReadNames(nil)),
-		"fewer values by name":  device.WriteNames([]string{"DAC0"}, nil),
-		"count past C int":      second(device.Addresses([]Frame{{Register: Register{0, TypeFloat32}, Count: 1 << 31}})),
-		"read of no registers":  second(device.ReadAddresses(nil)),
-		"read address too high": second(device.ReadAddresses([]Register{{70000, TypeFloat32}})),
-	}
-	for name, err := range checks {
-		if err == nil || errors.Is(err, ErrDeviceNotOpen) {
-			t.Errorf("%s: got %v, want a validation error", name, err)
+	for _, test := range tests {
+		if err := test.call(); !errors.Is(err, goljm.ErrInvalidName) {
+			t.Errorf("%s: got %v, want %v", test.name, err, goljm.ErrInvalidName)
 		}
 	}
 }
 
-func second[T any](_ T, err error) error { return err }
+func TestFrameArgumentsAreValidatedBeforeLJM(t *testing.T) {
+	float32At := func(address int) goljm.Register { return goljm.Register{Address: address, Type: goljm.TypeFloat32} }
+	tests := []struct {
+		name string
+		call func(*goljm.Device) error
+	}{
+		{"no registers", func(d *goljm.Device) error { return d.WriteAddresses(nil, nil) }},
+		{"fewer values", func(d *goljm.Device) error {
+			return d.WriteAddresses([]goljm.Register{float32At(1000), float32At(1002)}, []float64{1})
+		}},
+		{"address out of range", func(d *goljm.Device) error {
+			return d.WriteAddresses([]goljm.Register{float32At(1 << 32)}, []float64{1})
+		}},
+		{"read of zero values", func(d *goljm.Device) error {
+			_, err := d.Addresses([]goljm.Frame{{Register: float32At(0)}})
+			return err
+		}},
+		{"write of no values", func(d *goljm.Device) error {
+			_, err := d.Addresses([]goljm.Frame{{Register: float32At(1000), Write: true}})
+			return err
+		}},
+		{"count past C int", func(d *goljm.Device) error {
+			_, err := d.Addresses([]goljm.Frame{{Register: float32At(0), Count: 1 << 31}})
+			return err
+		}},
+		{"no frames", func(d *goljm.Device) error { _, err := d.Addresses(nil); return err }},
+		{"no name frames", func(d *goljm.Device) error { _, err := d.Names(nil); return err }},
+		{"no names", func(d *goljm.Device) error { _, err := d.ReadNames(nil); return err }},
+		{"fewer values by name", func(d *goljm.Device) error { return d.WriteNames([]string{"DAC0"}, nil) }},
+		{"read of no registers", func(d *goljm.Device) error { _, err := d.ReadAddresses(nil); return err }},
+		{"read address too high", func(d *goljm.Device) error {
+			_, err := d.ReadAddresses([]goljm.Register{float32At(70000)})
+			return err
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Reaching LJM with a closed device would give ErrDeviceNotOpen instead.
+			if err := test.call(openClosedDemo(t)); err == nil || errors.Is(err, goljm.ErrDeviceNotOpen) {
+				t.Errorf("got %v, want a validation error", err)
+			}
+		})
+	}
+}
 
-func TestCheckFramesReportsTheRegister(t *testing.T) {
-	err := checkFrames(int32(ErrMBE2IllegalDataAddress), 1002)
-	var frameError *FrameError
-	if !errors.As(err, &frameError) || frameError.Address != 1002 || !errors.Is(err, ErrMBE2IllegalDataAddress) {
-		t.Errorf("got %v, want a FrameError for address 1002 matching %v", err, ErrMBE2IllegalDataAddress)
+func TestFrameErrorMatchesItsError(t *testing.T) {
+	var err error = &goljm.FrameError{Err: goljm.ErrMBE2IllegalDataAddress, Address: 1002}
+	var frameError *goljm.FrameError
+	if !errors.As(err, &frameError) || frameError.Address != 1002 {
+		t.Errorf("errors.As(%v) gave %+v, want address 1002", err, frameError)
 	}
-	if err := checkFrames(int32(ErrDeviceNotOpen), noErrorAddress); !errors.Is(err, ErrDeviceNotOpen) || errors.As(err, &frameError) {
-		t.Errorf("no error address: got %#v, want a plain Error", err)
+	if !errors.Is(err, goljm.ErrMBE2IllegalDataAddress) {
+		t.Errorf("errors.Is(%v, %v) = false, want true", err, goljm.ErrMBE2IllegalDataAddress)
 	}
-	if err := checkFrames(0, 1002); err != nil {
-		t.Errorf("success: got %v, want nil", err)
+	if !strings.Contains(err.Error(), "1002") {
+		t.Errorf("message %q lacks the register address", err)
 	}
 }

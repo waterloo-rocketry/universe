@@ -12,6 +12,6 @@ make test   # go test -race ./...
 
 gocyclo and gocognit are Go tools pinned in go.mod (`go tool gocyclo`).
 CI fails if any function has a cyclomatic or cognitive complexity over 15.
-CI runs the lints once on Linux and the tests on Linux, macOS and Windows.
+CI runs the lints and the tests on Linux only; `make lint` vets the macOS and Windows code.
 
 Needs Go 1.27 or newer. Using it also needs LJM installed. Tests that need LJM skip without it; set `GOLJM_REQUIRE_LJM=1` to make them fail instead. Supports macOS, Linux and Windows.

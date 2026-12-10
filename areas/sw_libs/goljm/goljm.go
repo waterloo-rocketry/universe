@@ -4,25 +4,15 @@
 package goljm
 
 import (
-	"errors"
 	"fmt"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/library"
 )
 
 // Load opens the installed LJM shared library.
 func Load() error {
-	return load(libraryNames...)
-}
-
-// load opens the first of names that loads, so a fallback path can follow the usual one.
-func load(names ...string) error {
-	var errs []error
-	for _, name := range names {
-		// The handle is never closed: LJM stays loaded for the life of the process.
-		if _, err := openLibrary(name); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		return nil
+	if _, err := library.Open(library.Names...); err != nil {
+		return fmt.Errorf("goljm: load LJM: %w", err)
 	}
-	return fmt.Errorf("goljm: load LJM: %w", errors.Join(errs...))
+	return nil
 }

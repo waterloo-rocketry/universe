@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package goljm
+package library
 
 import (
 	"runtime"
@@ -8,12 +8,13 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-// macOS dyld doesn't search /usr/local/lib for bare names, so list the installer's absolute path first.
-var libraryNames = map[string][]string{
+// Names lists where the LJM installer puts the library, in the order to try.
+// macOS dyld doesn't search /usr/local/lib for bare names, so the installer's absolute path comes first.
+var Names = map[string][]string{
 	"darwin": {"/usr/local/lib/libLabJackM.dylib", "libLabJackM.dylib"},
 	"linux":  {"libLabJackM.so", "/usr/local/lib/libLabJackM.so"},
 }[runtime.GOOS]
 
-func openLibrary(name string) (uintptr, error) {
+func open(name string) (uintptr, error) {
 	return purego.Dlopen(name, purego.RTLD_NOW|purego.RTLD_GLOBAL)
 }

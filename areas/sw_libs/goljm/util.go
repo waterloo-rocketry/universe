@@ -1,10 +1,11 @@
+//go:build darwin || linux || windows
+
 package goljm
 
 import (
 	"fmt"
 	"math"
 	"net/netip"
-	"strings"
 	"time"
 
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
@@ -328,14 +329,4 @@ func TCVoltsToTemp(tcType ThermocoupleType, volts, coldJunctionK float64) (float
 	var temperatureK float64
 	err := check(ljmTCVoltsToTemp(int32(tcType), volts, coldJunctionK, &temperatureK))
 	return temperatureK, err
-}
-
-// checkNoNUL rejects text with a NUL byte, which C would read as the end of the string.
-func checkNoNUL(texts ...string) error {
-	for _, text := range texts {
-		if strings.IndexByte(text, 0) >= 0 {
-			return fmt.Errorf("goljm: text %q has a NUL byte", text)
-		}
-	}
-	return nil
 }

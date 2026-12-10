@@ -19,6 +19,11 @@ const closedHandle = -1
 // See Concurrency in the package documentation.
 type Device struct {
 	handle int32
+
+	// streamMutex serializes stream calls, so a Read can't use a buffer sized
+	// for a stream that another goroutine has since replaced.
+	streamMutex sync.Mutex
+	stream      *Stream
 }
 
 // OpenS opens a device (LJM_OpenS). The arguments are not case-sensitive.

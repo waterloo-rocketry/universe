@@ -10,12 +10,6 @@ import (
 	"unsafe"
 )
 
-// listAllSize is LJM_LIST_ALL_SIZE, the most devices ListAll and ListAllS return.
-const listAllSize = 128
-
-// bytesPerRegister is LJM_BYTES_PER_REGISTER.
-const bytesPerRegister = 2
-
 // FoundDevice is a device that ListAll found. It may be opened with Open.
 type FoundDevice struct {
 	DeviceType     DeviceType

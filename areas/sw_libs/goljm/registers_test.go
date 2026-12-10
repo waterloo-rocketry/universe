@@ -1,121 +1,164 @@
 //go:build darwin || linux || windows
 
-package goljm
+package goljm_test
 
 import (
 	"errors"
+	"reflect"
 	"testing"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
 )
 
-func TestReadAndWriteByNameOnDemoDevice(t *testing.T) {
-	device := openDemo(t)
-	if err := device.WriteName("DAC0", 1.5); err != nil {
-		t.Fatal(err)
-	}
+func TestReadAndWriteOnDemoDevice(t *testing.T) {
 	// The demo device accepts writes and reads every register as 0.
-	if value, err := device.ReadName("AIN0"); err != nil || value != 0 {
-		t.Errorf("ReadName(AIN0) = %v, %v; want 0, nil", value, err)
+	tests := []struct {
+		name  string
+		write func(*goljm.Device) error
+		read  func(*goljm.Device) (float64, error)
+	}{
+		{
+			"by name",
+			func(d *goljm.Device) error { return d.WriteName("DAC0", 1.5) },
+			func(d *goljm.Device) (float64, error) { return d.ReadName("AIN0") },
+		},
+		{
+			"by address", // DAC0 and AIN0
+			func(d *goljm.Device) error { return d.WriteAddress(1000, goljm.TypeFloat32, 1.5) },
+			func(d *goljm.Device) (float64, error) { return d.ReadAddress(0, goljm.TypeFloat32) },
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			device := openDemo(t)
+			if err := test.write(device); err != nil {
+				t.Fatal(err)
+			}
+			if value, err := test.read(device); err != nil || value != 0 {
+				t.Errorf("read = %v, %v; want 0, nil", value, err)
+			}
+		})
 	}
 }
 
-func TestReadAndWriteByAddressOnDemoDevice(t *testing.T) {
-	device := openDemo(t)
-	address, dataType, err := NameToAddress("DAC0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := device.WriteAddress(address, dataType, 1.5); err != nil {
-		t.Fatal(err)
-	}
-	if value, err := device.ReadAddress(address, dataType); err != nil || value != 0 {
-		t.Errorf("ReadAddress(DAC0) = %v, %v; want 0, nil", value, err)
-	}
+// registerCalls reads or writes one register at address, so a test can check how each rejects it.
+var registerCalls = []struct {
+	name string
+	call func(d *goljm.Device, address int) error
+}{
+	{"WriteAddress", func(d *goljm.Device, address int) error { return d.WriteAddress(address, goljm.TypeFloat32, 5) }},
+	{"ReadAddress", func(d *goljm.Device, address int) error {
+		_, err := d.ReadAddress(address, goljm.TypeFloat32)
+		return err
+	}},
+	{"AddressToType", func(_ *goljm.Device, address int) error { _, err := goljm.AddressToType(address); return err }},
+	{"AddressesToTypes", func(_ *goljm.Device, address int) error {
+		_, err := goljm.AddressesToTypes([]int{0, address})
+		return err
+	}},
 }
 
 func TestOutOfRangeAddressesAreRejected(t *testing.T) {
 	device := openDemo(t)
-	// 1<<32 + 1000 would wrap to DAC0 (address 1000) in a C int.
-	for _, address := range []int{-1, 65536, 1<<32 + 1000} {
-		if err := device.WriteAddress(address, TypeFloat32, 5); !errors.Is(err, ErrInvalidAddress) {
-			t.Errorf("WriteAddress(%d): got %v, want %v", address, err, ErrInvalidAddress)
-		}
-		if _, err := device.ReadAddress(address, TypeFloat32); !errors.Is(err, ErrInvalidAddress) {
-			t.Errorf("ReadAddress(%d): got %v, want %v", address, err, ErrInvalidAddress)
-		}
-		if _, err := AddressToType(address); !errors.Is(err, ErrInvalidAddress) {
-			t.Errorf("AddressToType(%d): got %v, want %v", address, err, ErrInvalidAddress)
-		}
-		if _, err := AddressesToTypes([]int{0, address}); !errors.Is(err, ErrInvalidAddress) {
-			t.Errorf("AddressesToTypes with %d: got %v, want %v", address, err, ErrInvalidAddress)
+	addresses := []int{
+		-1,
+		65536,
+		1<<32 + 1000, // would wrap to DAC0 (address 1000) in a C int
+	}
+	for _, call := range registerCalls {
+		for _, address := range addresses {
+			if err := call.call(device, address); !errors.Is(err, goljm.ErrInvalidAddress) {
+				t.Errorf("%s(%d): got %v, want %v", call.name, address, err, goljm.ErrInvalidAddress)
+			}
 		}
 	}
 }
 
 func TestUnknownRegisterName(t *testing.T) {
 	device := openDemo(t)
-	if _, err := device.ReadName("NOT_A_REGISTER"); !errors.Is(err, ErrInvalidName) {
-		t.Errorf("ReadName: got %v, want %v", err, ErrInvalidName)
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{"ReadName", func() error { _, err := device.ReadName("NOT_A_REGISTER"); return err }},
+		{"WriteName", func() error { return device.WriteName("NOT_A_REGISTER", 1) }},
+		{"NameToAddress", func() error { _, _, err := goljm.NameToAddress("NOT_A_REGISTER"); return err }},
 	}
-	if err := device.WriteName("NOT_A_REGISTER", 1); !errors.Is(err, ErrInvalidName) {
-		t.Errorf("WriteName: got %v, want %v", err, ErrInvalidName)
-	}
-	if _, _, err := NameToAddress("NOT_A_REGISTER"); !errors.Is(err, ErrInvalidName) {
-		t.Errorf("NameToAddress: got %v, want %v", err, ErrInvalidName)
+	for _, test := range tests {
+		if err := test.call(); !errors.Is(err, goljm.ErrInvalidName) {
+			t.Errorf("%s: got %v, want %v", test.name, err, goljm.ErrInvalidName)
+		}
 	}
 }
 
 func TestClosedDeviceRejectsReadsAndWrites(t *testing.T) {
-	device := openDemo(t)
-	if err := device.Close(); err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name string
+		call func(*goljm.Device) error
+	}{
+		{"ReadName", func(d *goljm.Device) error { _, err := d.ReadName("AIN0"); return err }},
+		{"WriteName", func(d *goljm.Device) error { return d.WriteName("DAC0", 1) }},
+		{"ReadAddress", func(d *goljm.Device) error { _, err := d.ReadAddress(0, goljm.TypeFloat32); return err }},
+		{"WriteAddress", func(d *goljm.Device) error { return d.WriteAddress(1000, goljm.TypeFloat32, 1) }},
 	}
-	if _, err := device.ReadName("AIN0"); !errors.Is(err, ErrDeviceNotOpen) {
-		t.Errorf("ReadName: got %v, want %v", err, ErrDeviceNotOpen)
-	}
-	if err := device.WriteAddress(1000, TypeFloat32, 1); !errors.Is(err, ErrDeviceNotOpen) {
-		t.Errorf("WriteAddress: got %v, want %v", err, ErrDeviceNotOpen)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.call(openClosedDemo(t)); !errors.Is(err, goljm.ErrDeviceNotOpen) {
+				t.Errorf("got %v, want %v", err, goljm.ErrDeviceNotOpen)
+			}
+		})
 	}
 }
 
 // Addresses and types from the T-series register map.
 func TestNameToAddress(t *testing.T) {
 	requireLJM(t)
-	for name, want := range map[string]struct {
+	tests := []struct {
+		name     string
 		address  int
-		dataType DataType
+		dataType goljm.DataType
 	}{
-		"AIN0":          {0, TypeFloat32},
-		"DAC0":          {1000, TypeFloat32},
-		"SERIAL_NUMBER": {60028, TypeUint32},
-	} {
-		address, dataType, err := NameToAddress(name)
-		if err != nil || address != want.address || dataType != want.dataType {
-			t.Errorf("NameToAddress(%s) = %d, %d, %v; want %d, %d, nil", name, address, dataType, err, want.address, want.dataType)
+		{"AIN0", 0, goljm.TypeFloat32},
+		{"DAC0", 1000, goljm.TypeFloat32},
+		{"SERIAL_NUMBER", 60028, goljm.TypeUint32},
+	}
+	for _, test := range tests {
+		address, dataType, err := goljm.NameToAddress(test.name)
+		if err != nil || address != test.address || dataType != test.dataType {
+			t.Errorf("NameToAddress(%s) = %d, %d, %v; want %d, %d, nil", test.name, address, dataType, err, test.address, test.dataType)
 		}
 	}
 }
 
-// 65000 is in the Modbus range but isn't a T-series register.
 func TestAddressToType(t *testing.T) {
 	requireLJM(t)
-	if dataType, err := AddressToType(60028); err != nil || dataType != TypeUint32 {
-		t.Errorf("AddressToType(60028) = %d, %v; want TypeUint32, nil", dataType, err)
+	tests := []struct {
+		address int
+		want    goljm.DataType
+		wantErr error
+	}{
+		{0, goljm.TypeFloat32, nil},
+		{60028, goljm.TypeUint32, nil},
+		{65000, goljm.TypeInvalid, goljm.ErrInvalidAddress}, // in the Modbus range, but not a T-series register
 	}
-	if _, err := AddressToType(65000); !errors.Is(err, ErrInvalidAddress) {
-		t.Errorf("unknown address: got %v, want %v", err, ErrInvalidAddress)
+	for _, test := range tests {
+		got, err := goljm.AddressToType(test.address)
+		if !errors.Is(err, test.wantErr) || (err == nil && got != test.want) {
+			t.Errorf("AddressToType(%d) = %d, %v; want %d, %v", test.address, got, err, test.want, test.wantErr)
+		}
 	}
 }
 
 func TestAddressesToTypesMarksUnknownAddresses(t *testing.T) {
 	requireLJM(t)
-	types, err := AddressesToTypes([]int{0, 65000, 60028})
-	if !errors.Is(err, ErrInvalidAddress) {
-		t.Errorf("got %v, want %v", err, ErrInvalidAddress)
+	types, err := goljm.AddressesToTypes([]int{0, 65000, 60028})
+	if !errors.Is(err, goljm.ErrInvalidAddress) {
+		t.Errorf("got %v, want %v", err, goljm.ErrInvalidAddress)
 	}
-	if want := []DataType{TypeFloat32, TypeInvalid, TypeUint32}; len(types) != 3 || types[0] != want[0] || types[1] != want[1] || types[2] != want[2] {
+	if want := []goljm.DataType{goljm.TypeFloat32, goljm.TypeInvalid, goljm.TypeUint32}; !reflect.DeepEqual(types, want) {
 		t.Errorf("got types %v, want %v", types, want)
 	}
-	if _, err := AddressesToTypes(nil); err == nil {
+	if _, err := goljm.AddressesToTypes(nil); err == nil {
 		t.Error("no addresses: got nil error")
 	}
 }

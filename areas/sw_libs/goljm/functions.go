@@ -26,6 +26,10 @@ var (
 	ljmNameToAddress    func(name string, address, dataType *int32) int32
 	ljmAddressToType    func(address int32, dataType *int32) int32
 	ljmAddressesToTypes func(numAddresses int32, addresses, dataTypes *int32) int32
+
+	ljmEReadAddresses  func(handle, numFrames int32, addresses, dataTypes *int32, values *float64, errorAddress *int32) int32
+	ljmEWriteAddresses func(handle, numFrames int32, addresses, dataTypes *int32, values *float64, errorAddress *int32) int32
+	ljmEAddresses      func(handle, numFrames int32, addresses, dataTypes, writes, numValues *int32, values *float64, errorAddress *int32) int32
 )
 
 var functions = []struct {
@@ -51,4 +55,7 @@ var functions = []struct {
 	{&ljmNameToAddress, "LJM_NameToAddress"},
 	{&ljmAddressToType, "LJM_AddressToType"},
 	{&ljmAddressesToTypes, "LJM_AddressesToTypes"},
+	{&ljmEReadAddresses, "LJM_eReadAddresses"},
+	{&ljmEWriteAddresses, "LJM_eWriteAddresses"},
+	{&ljmEAddresses, "LJM_eAddresses"},
 }

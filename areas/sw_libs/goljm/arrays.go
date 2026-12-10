@@ -16,7 +16,8 @@ func (d *Device) ReadNameArray(name string, count int) ([]float64, error) {
 	}
 	values := make([]float64, count)
 	errorAddress := int32(noErrorAddress)
-	return returnUnlessFailed(values, checkFrames(ljmEReadNameArray(d.handle, name, int32(count), &values[0], &errorAddress), errorAddress))
+	code := ljmEReadNameArray(d.handle, name, int32(count), &values[0], &errorAddress)
+	return returnUnlessFailed(values, checkFrames(code, errorAddress))
 }
 
 // ReadAddressArray is ReadNameArray by address.
@@ -30,7 +31,8 @@ func (d *Device) ReadAddressArray(address int, dataType DataType, count int) ([]
 	}
 	values := make([]float64, count)
 	errorAddress := int32(noErrorAddress)
-	return returnUnlessFailed(values, checkFrames(ljmEReadAddressArray(d.handle, cAddress, int32(dataType), int32(count), &values[0], &errorAddress), errorAddress))
+	code := ljmEReadAddressArray(d.handle, cAddress, int32(dataType), int32(count), &values[0], &errorAddress)
+	return returnUnlessFailed(values, checkFrames(code, errorAddress))
 }
 
 // WriteNameArray writes values to one register in order.
@@ -62,8 +64,8 @@ func (d *Device) ReadNameByteArray(name string, count int) ([]byte, error) {
 	}
 	buffer := registerBuffer(count)
 	errorAddress := int32(noErrorAddress)
-	err := checkFrames(ljmEReadNameByteArray(d.handle, name, int32(count), &buffer[0], &errorAddress), errorAddress)
-	return returnUnlessFailed(buffer[:count:count], err)
+	code := ljmEReadNameByteArray(d.handle, name, int32(count), &buffer[0], &errorAddress)
+	return returnUnlessFailed(buffer[:count:count], checkFrames(code, errorAddress))
 }
 
 // ReadAddressByteArray is ReadNameByteArray by address.
@@ -77,8 +79,8 @@ func (d *Device) ReadAddressByteArray(address, count int) ([]byte, error) {
 	}
 	buffer := registerBuffer(count)
 	errorAddress := int32(noErrorAddress)
-	err = checkFrames(ljmEReadAddressByteArray(d.handle, cAddress, int32(count), &buffer[0], &errorAddress), errorAddress)
-	return returnUnlessFailed(buffer[:count:count], err)
+	code := ljmEReadAddressByteArray(d.handle, cAddress, int32(count), &buffer[0], &errorAddress)
+	return returnUnlessFailed(buffer[:count:count], checkFrames(code, errorAddress))
 }
 
 // WriteNameByteArray writes raw bytes to one register. LJM pads an odd count with a 0x00 byte.
@@ -117,7 +119,8 @@ func (d *Device) ReadNameString(name string) (string, error) {
 		return "", err
 	}
 	buffer := make([]byte, maxStringLength+1)
-	return returnUnlessFailed(cString(buffer), check(ljmEReadNameString(d.handle, name, &buffer[0])))
+	err := check(ljmEReadNameString(d.handle, name, &buffer[0])) // before cString reads the buffer
+	return returnUnlessFailed(cString(buffer), err)
 }
 
 // ReadAddressString is ReadNameString by address. LJM doesn't check the register's type.
@@ -127,7 +130,7 @@ func (d *Device) ReadAddressString(address int) (string, error) {
 		return "", err
 	}
 	buffer := make([]byte, maxStringLength+1)
-	err = check(ljmEReadAddressString(d.handle, cAddress, &buffer[0]))
+	err = check(ljmEReadAddressString(d.handle, cAddress, &buffer[0])) // before cString reads the buffer
 	return returnUnlessFailed(cString(buffer), err)
 }
 
@@ -168,6 +171,8 @@ func checkStringRegister(name string) error {
 	return nil
 }
 
+// checkCount checks a value or byte count. The limit leaves room to round an odd
+// byte count up to a whole register without overflowing a C int.
 func checkCount(count int) error {
 	if count <= 0 || count > math.MaxInt32-1 {
 		return fmt.Errorf("goljm: count %d must be from 1 to %d", count, math.MaxInt32-1)
@@ -177,7 +182,7 @@ func checkCount(count int) error {
 
 func checkString(text string) error {
 	if len(text) > maxStringLength || strings.IndexByte(text, 0) >= 0 {
-		return fmt.Errorf("goljm: string %q must be at most %d bytes, without NUL bytes", text, maxStringLength)
+		return fmt.Errorf("goljm: string of %d bytes must be at most %d bytes, without NUL bytes", len(text), maxStringLength)
 	}
 	return nil
 }

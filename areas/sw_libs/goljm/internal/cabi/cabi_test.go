@@ -16,6 +16,8 @@ func TestSizesMatchHeader(t *testing.T) {
 		"LJM_STRING_ALLOCATION_SIZE":           cabi.StringAllocationSize,
 		"LJM_DEFAULT_FEEDBACK_ALLOCATION_SIZE": cabi.DefaultFeedbackSize,
 		"LJM_WRITE":                            cabi.WriteDirection,
+		"LJM_IPv4_STRING_SIZE":                 cabi.IPv4StringSize,
+		"LJM_MAC_STRING_SIZE":                  cabi.MACStringSize,
 	})
 }
 

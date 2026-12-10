@@ -1,29 +1,38 @@
-package goljm
+//go:build darwin || linux || windows
+
+package goljm_test
 
 import (
-	"bytes"
 	"errors"
 	"math"
 	"net/netip"
-	"slices"
+	"reflect"
 	"testing"
 	"time"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
 )
+
+// isFailure reports whether err is a real failure, not nil or an LJM warning.
+func isFailure(err error) bool {
+	var ljmError goljm.Error
+	return err != nil && !(errors.As(err, &ljmError) && ljmError.IsWarning())
+}
 
 func TestLibraryConfigRoundTrip(t *testing.T) {
 	requireLJM(t)
 	const timeout = "LJM_SEND_RECEIVE_TIMEOUT_MS"
-	before, err := ReadLibraryConfig(timeout)
+	before, err := goljm.ReadLibraryConfig(timeout)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = WriteLibraryConfig(timeout, before) })
+	t.Cleanup(func() { _ = goljm.WriteLibraryConfig(timeout, before) })
 
 	// A double passed by value must reach LJM intact.
-	if err := WriteLibraryConfig(timeout, 4321); err != nil {
+	if err := goljm.WriteLibraryConfig(timeout, 4321); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := ReadLibraryConfig(timeout); err != nil || got != 4321 {
+	if got, err := goljm.ReadLibraryConfig(timeout); err != nil || got != 4321 {
 		t.Fatalf("ReadLibraryConfig = %v, %v; want 4321", got, err)
 	}
 }
@@ -31,85 +40,116 @@ func TestLibraryConfigRoundTrip(t *testing.T) {
 func TestLibraryConfigStringRoundTrip(t *testing.T) {
 	requireLJM(t)
 	const file = "LJM_AUTO_IPS_FILE"
-	before, err := ReadLibraryConfigString(file)
+	before, err := goljm.ReadLibraryConfigString(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = WriteLibraryConfigString(file, before) })
+	t.Cleanup(func() { _ = goljm.WriteLibraryConfigString(file, before) })
 
 	path := t.TempDir() + "/auto_ips.json"
-	if err := WriteLibraryConfigString(file, path); err != nil {
+	if err := goljm.WriteLibraryConfigString(file, path); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := ReadLibraryConfigString(file); err != nil || got != path {
+	if got, err := goljm.ReadLibraryConfigString(file); err != nil || got != path {
 		t.Fatalf("ReadLibraryConfigString = %q, %v; want %q", got, err, path)
 	}
 }
 
 func TestUnknownLibraryConfig(t *testing.T) {
 	requireLJM(t)
-	if _, err := ReadLibraryConfig("NOT_A_CONFIG"); !errors.Is(err, ErrInvalidConfigName) {
-		t.Fatalf("err = %v; want ErrInvalidConfigName", err)
+	tests := []struct {
+		name string
+		read func() error
+	}{
+		{"ReadLibraryConfig", func() error { _, err := goljm.ReadLibraryConfig("NOT_A_CONFIG"); return err }},
+		{"ReadLibraryConfigString", func() error { _, err := goljm.ReadLibraryConfigString("NOT_A_CONFIG"); return err }},
+	}
+	for _, test := range tests {
+		if err := test.read(); !errors.Is(err, goljm.ErrInvalidConfigName) {
+			t.Errorf("%s: got %v, want %v", test.name, err, goljm.ErrInvalidConfigName)
+		}
 	}
 }
 
-func TestLoadConfigurationFileMissing(t *testing.T) {
+func TestMissingFilesAreReported(t *testing.T) {
 	requireLJM(t)
-	if err := LoadConfigurationFile(t.TempDir() + "/missing.json"); err == nil {
-		t.Fatal("loading a missing file succeeded")
+	missing := t.TempDir() + "/missing.json"
+	tests := []struct {
+		name string
+		load func(string) error
+	}{
+		{"LoadConfigurationFile", goljm.LoadConfigurationFile},
+		{"LoadConstantsFromFile", goljm.LoadConstantsFromFile},
+	}
+	for _, test := range tests {
+		if err := test.load(missing); err == nil {
+			t.Errorf("%s of a missing file succeeded", test.name)
+		}
 	}
 }
 
-func TestConstants(t *testing.T) {
+func TestLoadConstantsFromString(t *testing.T) {
 	requireLJM(t)
-	if err := LoadConstantsFromString(`{"registers":[{"address":1000,"name":"DAC0","type":"FLOAT32"}]}`); err != nil {
+	if err := goljm.LoadConstantsFromString(`{"registers":[{"address":1000,"name":"DAC0","type":"FLOAT32"}]}`); err != nil {
 		t.Fatal(err)
 	}
 	// Restore LJM's full constants for later tests.
-	t.Cleanup(func() { _ = LoadConstants() })
-	if address, _, err := NameToAddress("DAC0"); err != nil || address != 1000 {
+	t.Cleanup(func() { _ = goljm.LoadConstants() })
+	if address, _, err := goljm.NameToAddress("DAC0"); err != nil || address != 1000 {
 		t.Fatalf("NameToAddress(DAC0) = %v, %v; want 1000", address, err)
-	}
-	if err := LoadConstantsFromFile(t.TempDir() + "/missing.json"); err == nil {
-		t.Fatal("loading a missing constants file succeeded")
 	}
 }
 
 func TestLookupConstant(t *testing.T) {
 	requireLJM(t)
 	// A scope is a register name; DIO_STATE has the constants Low=0 and High=1.
-	if value, err := LookupConstantValue("DIO_STATE", "High"); err != nil || value != 1 {
-		t.Fatalf("LookupConstantValue = %v, %v; want 1", value, err)
+	tests := []struct {
+		name  string
+		value float64
+	}{
+		{"Low", 0},
+		{"High", 1},
 	}
-	if name, err := LookupConstantName("DIO_STATE", 1); err != nil || name != "High" {
-		t.Fatalf("LookupConstantName = %q, %v; want High", name, err)
+	for _, test := range tests {
+		if value, err := goljm.LookupConstantValue("DIO_STATE", test.name); err != nil || value != test.value {
+			t.Errorf("LookupConstantValue(DIO_STATE, %s) = %v, %v; want %v", test.name, value, err, test.value)
+		}
+		if name, err := goljm.LookupConstantName("DIO_STATE", test.value); err != nil || name != test.name {
+			t.Errorf("LookupConstantName(DIO_STATE, %v) = %q, %v; want %s", test.value, name, err, test.name)
+		}
 	}
-	if _, err := LookupConstantValue("DIO_STATE", "Sideways"); !failed(err) {
-		t.Fatal("LookupConstantValue found an unknown constant")
+	if _, err := goljm.LookupConstantValue("DIO_STATE", "Sideways"); !isFailure(err) {
+		t.Error("LookupConstantValue found an unknown constant")
 	}
 }
 
 func TestLog(t *testing.T) {
 	requireLJM(t)
 	// With logging off, LJM only warns that no log file is open.
-	if err := Log(LogUser, "goljm test"); failed(err) {
-		t.Fatal(err)
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{"Log", func() error { return goljm.Log(goljm.LogUser, "goljm test") }},
+		{"ResetLog", goljm.ResetLog},
 	}
-	if err := ResetLog(); failed(err) {
-		t.Fatal(err)
+	for _, test := range tests {
+		if err := test.call(); isFailure(err) {
+			t.Errorf("%s: %v", test.name, err)
+		}
 	}
 }
 
 func TestInterval(t *testing.T) {
 	requireLJM(t)
 	const id = 7
-	if err := StartInterval(id, 5*time.Millisecond); err != nil {
+	if err := goljm.StartInterval(id, 5*time.Millisecond); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = CleanInterval(id) })
+	t.Cleanup(func() { _ = goljm.CleanInterval(id) })
 	start := time.Now()
 	for range 3 {
-		if _, err := WaitForNextInterval(id); err != nil {
+		if _, err := goljm.WaitForNextInterval(id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -119,8 +159,9 @@ func TestInterval(t *testing.T) {
 }
 
 func TestIntervalRejectsBadPeriod(t *testing.T) {
-	for _, period := range []time.Duration{0, -time.Second, 500 * time.Nanosecond, time.Hour} {
-		if err := StartInterval(1, period); err == nil {
+	tests := []time.Duration{0, -time.Second, 500 * time.Nanosecond, time.Hour}
+	for _, period := range tests {
+		if err := goljm.StartInterval(1, period); err == nil {
 			t.Errorf("StartInterval(%v) succeeded", period)
 		}
 	}
@@ -128,12 +169,12 @@ func TestIntervalRejectsBadPeriod(t *testing.T) {
 
 func TestHostTick(t *testing.T) {
 	requireLJM(t)
-	first, err := HostTick()
+	first, err := goljm.HostTick()
 	if err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(2 * time.Millisecond)
-	upper, lower, err := HostTick32Bit()
+	upper, lower, err := goljm.HostTick32Bit()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,93 +187,133 @@ func TestByteConversions(t *testing.T) {
 	requireLJM(t)
 	tests := []struct {
 		name    string
-		convert func() ([]byte, error)
-		want    []byte
+		bytes   []byte
+		toBytes func() ([]byte, error)
+		// fromBytes converts bytes back; got and want are the same slice type.
+		fromBytes func([]byte) (any, error)
+		values    any
 	}{
-		{"float32", func() ([]byte, error) { return Float32sToBytes([]float32{1.5}) }, []byte{0x3f, 0xc0, 0, 0}},
-		{"uint16", func() ([]byte, error) { return Uint16sToBytes([]uint16{0x1234, 1}) }, []byte{0x12, 0x34, 0, 1}},
-		{"uint32", func() ([]byte, error) { return Uint32sToBytes([]uint32{0x01020304}) }, []byte{1, 2, 3, 4}},
-		{"int32", func() ([]byte, error) { return Int32sToBytes([]int32{-2}) }, []byte{0xff, 0xff, 0xff, 0xfe}},
+		{
+			"float32", []byte{0x3f, 0xc0, 0, 0},
+			func() ([]byte, error) { return goljm.Float32sToBytes([]float32{1.5}) },
+			func(b []byte) (any, error) { return goljm.BytesToFloat32s(b) },
+			[]float32{1.5},
+		},
+		{
+			"uint16", []byte{0x12, 0x34, 0, 1},
+			func() ([]byte, error) { return goljm.Uint16sToBytes([]uint16{0x1234, 1}) },
+			func(b []byte) (any, error) { return goljm.BytesToUint16s(b) },
+			[]uint16{0x1234, 1},
+		},
+		{
+			"uint32", []byte{1, 2, 3, 4},
+			func() ([]byte, error) { return goljm.Uint32sToBytes([]uint32{0x01020304}) },
+			func(b []byte) (any, error) { return goljm.BytesToUint32s(b) },
+			[]uint32{0x01020304},
+		},
+		{
+			"int32", []byte{0xff, 0xff, 0xff, 0xfe},
+			func() ([]byte, error) { return goljm.Int32sToBytes([]int32{-2}) },
+			func(b []byte) (any, error) { return goljm.BytesToInt32s(b) },
+			[]int32{-2},
+		},
 	}
 	for _, test := range tests {
-		got, err := test.convert()
-		if err != nil || !bytes.Equal(got, test.want) {
-			t.Errorf("%s: got % x, %v; want % x", test.name, got, err, test.want)
-		}
-	}
-
-	if got, err := BytesToFloat32s([]byte{0x3f, 0xc0, 0, 0}); err != nil || !slices.Equal(got, []float32{1.5}) {
-		t.Errorf("BytesToFloat32s = %v, %v", got, err)
-	}
-	if got, err := BytesToUint16s([]byte{0x12, 0x34, 0, 1}); err != nil || !slices.Equal(got, []uint16{0x1234, 1}) {
-		t.Errorf("BytesToUint16s = %v, %v", got, err)
-	}
-	if got, err := BytesToUint32s([]byte{1, 2, 3, 4}); err != nil || !slices.Equal(got, []uint32{0x01020304}) {
-		t.Errorf("BytesToUint32s = %v, %v", got, err)
-	}
-	if got, err := BytesToInt32s([]byte{0xff, 0xff, 0xff, 0xfe}); err != nil || !slices.Equal(got, []int32{-2}) {
-		t.Errorf("BytesToInt32s = %v, %v", got, err)
+		t.Run(test.name, func(t *testing.T) {
+			if got, err := test.toBytes(); err != nil || !reflect.DeepEqual(got, test.bytes) {
+				t.Errorf("to bytes = % x, %v; want % x", got, err, test.bytes)
+			}
+			if got, err := test.fromBytes(test.bytes); err != nil || !reflect.DeepEqual(got, test.values) {
+				t.Errorf("from bytes = %v, %v; want %v", got, err, test.values)
+			}
+		})
 	}
 }
 
 func TestByteConversionsRejectBadLengths(t *testing.T) {
-	if _, err := Float32sToBytes(nil); err == nil {
-		t.Error("Float32sToBytes(nil) succeeded")
+	tests := []struct {
+		name    string
+		convert func() error
+	}{
+		{"Float32sToBytes(nil)", func() error { _, err := goljm.Float32sToBytes(nil); return err }},
+		{"BytesToInt32s(nil)", func() error { _, err := goljm.BytesToInt32s(nil); return err }},
+		{"BytesToUint32s of 3 bytes", func() error { _, err := goljm.BytesToUint32s([]byte{1, 2, 3}); return err }},
 	}
-	if _, err := BytesToInt32s(nil); err == nil {
-		t.Error("BytesToInt32s(nil) succeeded")
-	}
-	if _, err := BytesToUint32s([]byte{1, 2, 3}); err == nil {
-		t.Error("BytesToUint32s of 3 bytes succeeded")
+	for _, test := range tests {
+		if err := test.convert(); err == nil {
+			t.Errorf("%s succeeded", test.name)
+		}
 	}
 }
 
 func TestIPConversions(t *testing.T) {
 	requireLJM(t)
-	ip := netip.MustParseAddr("192.168.1.207")
-	number, err := IPToNumber(ip)
-	if err != nil || number != 0xc0a801cf {
-		t.Fatalf("IPToNumber = %#x, %v; want 0xc0a801cf", number, err)
+	tests := []struct {
+		ip     string
+		number uint32
+	}{
+		{"192.168.1.207", 0xc0a801cf},
+		{"10.0.0.5", 0x0a000005},
 	}
-	if got, err := NumberToIP(number); err != nil || got != ip {
-		t.Fatalf("NumberToIP = %v, %v; want %v", got, err, ip)
+	for _, test := range tests {
+		ip := netip.MustParseAddr(test.ip)
+		if number, err := goljm.IPToNumber(ip); err != nil || number != test.number {
+			t.Errorf("IPToNumber(%s) = %#x, %v; want %#x", ip, number, err, test.number)
+		}
+		if got, err := goljm.NumberToIP(test.number); err != nil || got != ip {
+			t.Errorf("NumberToIP(%#x) = %v, %v; want %v", test.number, got, err, ip)
+		}
 	}
-	if _, err := IPToNumber(netip.MustParseAddr("::1")); err == nil {
-		t.Fatal("IPToNumber accepted IPv6")
+	if _, err := goljm.IPToNumber(netip.MustParseAddr("::1")); err == nil {
+		t.Error("IPToNumber accepted IPv6")
 	}
 }
 
 func TestMACConversions(t *testing.T) {
 	requireLJM(t)
 	const number = 0x0011223344aa
-	mac, err := NumberToMAC(number)
+	mac, err := goljm.NumberToMAC(number)
 	if err != nil || len(mac) != 17 {
 		t.Fatalf("NumberToMAC = %q, %v", mac, err)
 	}
-	if got, err := MACToNumber(mac); err != nil || got != number {
+	if got, err := goljm.MACToNumber(mac); err != nil || got != number {
 		t.Fatalf("MACToNumber(%q) = %#x, %v; want %#x", mac, got, err, number)
 	}
 }
 
 func TestTCVoltsToTemp(t *testing.T) {
 	requireLJM(t)
-	// A type K thermocouple at 0V reads the cold-junction temperature.
-	got, err := TCVoltsToTemp(ThermocoupleK, 0, 298.15)
-	if err != nil || math.Abs(got-298.15) > 0.05 {
-		t.Fatalf("TCVoltsToTemp = %v, %v; want 298.15", got, err)
+	tests := []struct {
+		name          string
+		volts         float64
+		coldJunctionK float64
+		want          float64
+		tolerance     float64
+	}{
+		// At 0V, a thermocouple reads the cold-junction temperature.
+		{"0V", 0, 298.15, 298.15, 0.05},
+		// Type K gives about 4.096mV at 100°C over a 0°C junction.
+		{"100°C", 0.004096, 273.15, 373.15, 0.5},
 	}
-	// Type K gives about 4.096mV at 100°C over a 0°C junction.
-	got, err = TCVoltsToTemp(ThermocoupleK, 0.004096, 273.15)
-	if err != nil || math.Abs(got-373.15) > 0.5 {
-		t.Fatalf("TCVoltsToTemp = %v, %v; want about 373.15", got, err)
+	for _, test := range tests {
+		got, err := goljm.TCVoltsToTemp(goljm.ThermocoupleK, test.volts, test.coldJunctionK)
+		if err != nil || math.Abs(got-test.want) > test.tolerance {
+			t.Errorf("%s: TCVoltsToTemp = %v, %v; want %v", test.name, got, err, test.want)
+		}
 	}
 }
 
 func TestStringsRejectNUL(t *testing.T) {
-	if err := WriteLibraryConfigString("LJM_AUTO_IPS_FILE", "a\x00b"); err == nil {
-		t.Error("WriteLibraryConfigString accepted a NUL byte")
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{"WriteLibraryConfigString", func() error { return goljm.WriteLibraryConfigString("LJM_AUTO_IPS_FILE", "a\x00b") }},
+		{"MACToNumber", func() error { _, err := goljm.MACToNumber("00:11\x00"); return err }},
 	}
-	if _, err := MACToNumber("00:11\x00"); err == nil {
-		t.Error("MACToNumber accepted a NUL byte")
+	for _, test := range tests {
+		if err := test.call(); err == nil {
+			t.Errorf("%s accepted a NUL byte", test.name)
+		}
 	}
 }

@@ -91,6 +91,28 @@ func TestUnknownRegisterName(t *testing.T) {
 	}
 }
 
+func TestRegisterNameWithNULIsRejectedBeforeLJM(t *testing.T) {
+	// Without the check, C would read only "DAC0" and write that register.
+	const name = "DAC0\x00_OFFSET"
+	tests := []struct {
+		name string
+		call func(*goljm.Device) error
+	}{
+		{"ReadName", func(d *goljm.Device) error { _, err := d.ReadName(name); return err }},
+		{"WriteName", func(d *goljm.Device) error { return d.WriteName(name, 5) }},
+		{"NameToAddress", func(*goljm.Device) error { _, _, err := goljm.NameToAddress(name); return err }},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Reaching LJM with a closed device would give ErrDeviceNotOpen instead.
+			var ljmErr goljm.Error
+			if err := test.call(openClosedDemo(t)); err == nil || errors.As(err, &ljmErr) {
+				t.Errorf("got %v, want a validation error", err)
+			}
+		})
+	}
+}
+
 func TestClosedDeviceRejectsReadsAndWrites(t *testing.T) {
 	tests := []struct {
 		name string

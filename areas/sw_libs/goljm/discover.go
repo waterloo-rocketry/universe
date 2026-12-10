@@ -3,7 +3,6 @@
 package goljm
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"net/netip"

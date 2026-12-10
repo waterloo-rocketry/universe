@@ -5,7 +5,7 @@ package goljm
 import "syscall"
 
 // The LJM installer puts LabJackM.dll in System32, which LoadDLL searches.
-const libraryName = "LabJackM.dll"
+var libraryNames = []string{"LabJackM.dll"}
 
 func openLibrary(name string) (uintptr, error) {
 	dll, err := syscall.LoadDLL(name)

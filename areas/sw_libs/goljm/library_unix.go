@@ -8,9 +8,10 @@ import (
 	"github.com/ebitengine/purego"
 )
 
-var libraryName = map[string]string{
-	"darwin": "libLabJackM.dylib",
-	"linux":  "libLabJackM.so",
+// macOS dyld doesn't search /usr/local/lib for bare names, so list the installer's absolute path first.
+var libraryNames = map[string][]string{
+	"darwin": {"/usr/local/lib/libLabJackM.dylib", "libLabJackM.dylib"},
+	"linux":  {"libLabJackM.so", "/usr/local/lib/libLabJackM.so"},
 }[runtime.GOOS]
 
 func openLibrary(name string) (uintptr, error) {

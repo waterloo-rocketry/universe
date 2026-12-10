@@ -12,4 +12,4 @@ go run github.com/uudashr/gocognit/cmd/gocognit@v1.3.0 -over 15 .
 
 CI fails if any function has a cyclomatic or cognitive complexity over 15.
 
-Needs Go 1.27 or newer. Using it also needs LJM installed. Supports macOS, Linux and Windows.
+Needs Go 1.27 or newer. Using it also needs LJM installed. Tests that need LJM skip without it; set `GOLJM_REQUIRE_LJM=1` to make them fail instead. Supports macOS, Linux and Windows.

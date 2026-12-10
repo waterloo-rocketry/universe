@@ -49,6 +49,10 @@ var (
 	ljmEStreamStop                     func(handle int32) int32
 	ljmStreamBurst                     func(handle, numAddresses int32, scanList *int32, scanRate *float64, numScans uint32, data *float64) int32
 	ljmGetStreamTCPReceiveBufferStatus func(handle int32, receiveBufferBytesSize, receiveBufferBytesBacklog *uint32) int32
+
+	ljmInitializeAperiodicStreamOut func(handle, streamOutIndex, targetAddress int32, scanRate float64) int32
+	ljmWriteAperiodicStreamOut      func(handle, streamOutIndex, numValues int32, values *float64, ljmBufferStatus *int32) int32
+	ljmPeriodicStreamOut            func(handle, streamOutIndex, targetAddress int32, scanRate float64, numValues int32, values *float64) int32
 )
 
 var functions = []struct {
@@ -94,4 +98,7 @@ var functions = []struct {
 	{&ljmEStreamStop, "LJM_eStreamStop"},
 	{&ljmStreamBurst, "LJM_StreamBurst"},
 	{&ljmGetStreamTCPReceiveBufferStatus, "LJM_GetStreamTCPReceiveBufferStatus"},
+	{&ljmInitializeAperiodicStreamOut, "LJM_InitializeAperiodicStreamOut"},
+	{&ljmWriteAperiodicStreamOut, "LJM_WriteAperiodicStreamOut"},
+	{&ljmPeriodicStreamOut, "LJM_PeriodicStreamOut"},
 }

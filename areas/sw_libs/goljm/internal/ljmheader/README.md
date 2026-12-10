@@ -34,3 +34,5 @@ Then:
 3. Check `LICENSE` against the first section of the new release's `ljm/share/license.txt`.
 4. In `areas/sw_libs/goljm`, run `go generate ./...` and `make`. Failing header tests name
    each goljm constant whose value changed and each new constant goljm lacks.
+5. Pin CI's LJM installer (`.github/workflows/ci.yml`) to the same release and its SHA-256,
+   then run `uv run tools/build_ci` from the repository root.

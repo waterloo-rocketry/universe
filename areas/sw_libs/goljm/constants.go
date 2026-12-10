@@ -3,8 +3,7 @@
 package goljm
 
 // LJM's constants. constants_test.go checks each one that LabJackM.h defines against
-// the copy in internal/ljmheader. Buffer sizes are in internal/cabi.
-// The error codes are in errors_generated.go.
+// the copy in internal/ljmheader. Buffer sizes are in internal/cabi. The error codes are in errors_generated.go.
 
 // DeviceType is an LJM device type (LJM_dt*).
 type DeviceType int32

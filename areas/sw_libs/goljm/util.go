@@ -12,6 +12,7 @@ import (
 )
 
 // WriteLibraryConfig sets a numeric library config, such as "LJM_SEND_RECEIVE_TIMEOUT_MS".
+// Library configs apply to the whole process; see the package doc's Goroutines.
 func WriteLibraryConfig(parameter string, value float64) error {
 	if err := checkNoNUL(parameter); err != nil {
 		return err
@@ -149,6 +150,7 @@ func ResetLog() error {
 
 // StartInterval starts a repeating timer with the given period. id is any
 // number you choose to name the timer in WaitForNextInterval and CleanInterval.
+// The id is shared by the whole process; see the package doc's Goroutines.
 func StartInterval(id int32, period time.Duration) error {
 	if period < time.Microsecond || period.Microseconds() > math.MaxInt32 {
 		return fmt.Errorf("goljm: interval period %v must be from 1µs to %v", period, time.Duration(math.MaxInt32)*time.Microsecond)

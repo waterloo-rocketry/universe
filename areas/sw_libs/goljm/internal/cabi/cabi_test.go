@@ -12,6 +12,7 @@ func TestSizesMatchHeader(t *testing.T) {
 		"LJM_MAX_NAME_SIZE":      cabi.MaxNameSize,
 		"LJM_LIST_ALL_SIZE":      cabi.ListAllSize,
 		"LJM_BYTES_PER_REGISTER": cabi.BytesPerRegister,
+		"LJM_STRING_MAX_SIZE":    cabi.MaxStringLength,
 	})
 }
 

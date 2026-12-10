@@ -131,7 +131,10 @@ func CloseAll() error {
 	err := check(ljmCloseAll())
 	// Even if LJM failed: a later Open can reuse a handle number.
 	for d := range devices {
+		d.streamMutex.Lock()
+		d.streamValuesPerRead = 0
 		d.handle = closedHandle
+		d.streamMutex.Unlock()
 	}
 	return err
 }

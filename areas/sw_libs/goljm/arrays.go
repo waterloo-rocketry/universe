@@ -13,6 +13,9 @@ import (
 // ReadNameArray reads count values from one register, such as a stream-out buffer.
 // LJM splits large arrays into several packets.
 func (d *Device) ReadNameArray(name string, count int) ([]float64, error) {
+	if err := checkNoNUL(name); err != nil {
+		return nil, err
+	}
 	if err := checkCount(count); err != nil {
 		return nil, err
 	}
@@ -39,6 +42,9 @@ func (d *Device) ReadAddressArray(address int, dataType DataType, count int) ([]
 
 // WriteNameArray writes values to one register in order.
 func (d *Device) WriteNameArray(name string, values []float64) error {
+	if err := checkNoNUL(name); err != nil {
+		return err
+	}
 	if err := checkCount(len(values)); err != nil {
 		return err
 	}
@@ -61,6 +67,9 @@ func (d *Device) WriteAddressArray(address int, dataType DataType, values []floa
 
 // ReadNameByteArray reads count raw bytes from one register, with no byte-order conversion.
 func (d *Device) ReadNameByteArray(name string, count int) ([]byte, error) {
+	if err := checkNoNUL(name); err != nil {
+		return nil, err
+	}
 	if err := checkCount(count); err != nil {
 		return nil, err
 	}
@@ -87,6 +96,9 @@ func (d *Device) ReadAddressByteArray(address, count int) ([]byte, error) {
 
 // WriteNameByteArray writes raw bytes to one register. LJM pads an odd count with a 0x00 byte.
 func (d *Device) WriteNameByteArray(name string, data []byte) error {
+	if err := checkNoNUL(name); err != nil {
+		return err
+	}
 	if err := checkCount(len(data)); err != nil {
 		return err
 	}

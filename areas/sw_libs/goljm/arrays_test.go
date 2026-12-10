@@ -154,6 +154,10 @@ func TestArrayArgumentsAreValidatedBeforeLJM(t *testing.T) {
 			return d.WriteAddressString(deviceNameAddress, strings.Repeat("x", 50))
 		}},
 		{"string with NUL", func(d *goljm.Device) error { return d.WriteNameString(deviceName, "a\x00b") }},
+		{"read name with NUL", func(d *goljm.Device) error { _, err := d.ReadNameArray("AIN0\x00x", 1); return err }},
+		{"write name with NUL", func(d *goljm.Device) error { return d.WriteNameArray("DAC0\x00x", []float64{1}) }},
+		{"byte read name with NUL", func(d *goljm.Device) error { _, err := d.ReadNameByteArray(userRAM+"\x00x", 2); return err }},
+		{"byte write name with NUL", func(d *goljm.Device) error { return d.WriteNameByteArray(userRAM+"\x00x", []byte{1, 2}) }},
 		{"string address", func(d *goljm.Device) error { _, err := d.ReadAddressString(1 << 32); return err }},
 	}
 	for _, test := range tests {

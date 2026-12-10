@@ -38,6 +38,9 @@ func ListAll(deviceType DeviceType, connectionType ConnectionType) ([]FoundDevic
 
 // ListAllS is ListAll with type names, such as "T7" and "USB", or "ANY".
 func ListAllS(deviceType, connectionType string) ([]FoundDevice, error) {
+	if err := checkNoNUL(deviceType, connectionType); err != nil {
+		return nil, err
+	}
 	if err := Load(); err != nil {
 		return nil, err
 	}
@@ -54,10 +57,11 @@ type RegisterQuery struct {
 }
 
 // ListAllExtended is ListAll that also reads registers from each device it finds,
-// returning at most maxFound devices.
+// returning at most maxFound devices. maxFound may be up to 128 (LJM_LIST_ALL_SIZE),
+// and the queries may read up to 65536 registers from each device in all.
 func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queries []RegisterQuery, maxFound int) ([]FoundDevice, error) {
-	if len(queries) == 0 || maxFound <= 0 {
-		return nil, errors.New("goljm: ListAllExtended needs at least one query and maxFound > 0")
+	if len(queries) == 0 || maxFound <= 0 || maxFound > cabi.ListAllSize {
+		return nil, fmt.Errorf("goljm: ListAllExtended needs at least one query and maxFound from 1 to %d", cabi.ListAllSize)
 	}
 	if err := Load(); err != nil {
 		return nil, err
@@ -72,6 +76,9 @@ func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queri
 		}
 		addresses[i], counts[i] = int32(query.Address), int32(query.Count)
 		registersPerDevice += query.Count
+		if registersPerDevice > maxRegisterQuery {
+			return nil, fmt.Errorf("goljm: ListAllExtended queries read more than %d registers", maxRegisterQuery)
+		}
 	}
 	list := devicelist.New(maxFound, registersPerDevice*cabi.BytesPerRegister)
 	code := ljmListAllExtended(int32(deviceType), int32(connectionType), int32(len(queries)), &addresses[0], &counts[0],
@@ -80,7 +87,7 @@ func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queri
 	return foundDevices(list, code)
 }
 
-// maxRegisterQuery caps one RegisterQuery, so the buffer size can't overflow.
+// maxRegisterQuery caps the registers that the queries read from one device, so the buffer size can't overflow.
 // No Modbus register range is larger than the 65536-register address space.
 const maxRegisterQuery = math.MaxUint16 + 1
 

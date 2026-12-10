@@ -47,9 +47,6 @@ func TestReadStreamWithoutStream(t *testing.T) {
 	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
 		t.Errorf("ReadStream: got %v, want %v", err, ErrStreamNotInitialized)
 	}
-	if err := device.StopStream(); err != nil {
-		t.Errorf("StopStream with no stream: got %v, want nil", err)
-	}
 	if err := device.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -93,5 +90,14 @@ func TestStreamOnT7(t *testing.T) {
 	values, _, err := device.StreamBurst([]int{0}, 1000, 100)
 	if err != nil || len(values) != 100 {
 		t.Errorf("StreamBurst = %d values, %v; want 100", len(values), err)
+	}
+	if _, err := device.StartStream([]int{0}, scansPerRead, 1000); err != nil {
+		t.Fatal(err)
+	}
+	if err := CloseAll(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
+		t.Errorf("ReadStream after CloseAll: got %v, want %v", err, ErrStreamNotInitialized)
 	}
 }

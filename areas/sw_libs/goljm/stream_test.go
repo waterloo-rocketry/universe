@@ -1,67 +1,73 @@
 //go:build darwin || linux || windows
 
-package goljm
+package goljm_test
 
 import (
 	"errors"
 	"os"
 	"testing"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
 )
 
 // LJM's demo device can't stream, so without hardware these tests cover the error paths.
 
 func TestDemoDeviceCannotStream(t *testing.T) {
-	device := openDemo(t)
-	if _, err := device.StartStream([]int{0, 2}, 25, 1000); !errors.Is(err, ErrCouldNotStartStream) {
-		t.Errorf("StartStream: got %v, want %v", err, ErrCouldNotStartStream)
+	tests := []struct {
+		name string
+		call func(*goljm.Device) error
+		want error
+	}{
+		{"StartStream", func(d *goljm.Device) error { _, err := d.StartStream([]int{0, 2}, 25, 1000); return err }, goljm.ErrCouldNotStartStream},
+		{"StreamBurst", func(d *goljm.Device) error { _, _, err := d.StreamBurst([]int{0, 2}, 100, 10); return err }, goljm.ErrCouldNotStartStream},
+		{"StreamTCPReceiveBuffer", func(d *goljm.Device) error { _, _, err := d.StreamTCPReceiveBuffer(); return err }, goljm.ErrStreamNotInitialized},
+		{"ReadStream", func(d *goljm.Device) error { _, err := d.ReadStream(); return err }, goljm.ErrStreamNotInitialized},
 	}
-	if _, _, err := device.StreamBurst([]int{0, 2}, 100, 10); !errors.Is(err, ErrCouldNotStartStream) {
-		t.Errorf("StreamBurst: got %v, want %v", err, ErrCouldNotStartStream)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.call(openDemo(t)); !errors.Is(err, test.want) {
+				t.Errorf("got %v, want %v", err, test.want)
+			}
+		})
 	}
-	if _, _, err := device.StreamTCPReceiveBuffer(); !errors.Is(err, ErrStreamNotInitialized) {
-		t.Errorf("StreamTCPReceiveBuffer: got %v, want %v", err, ErrStreamNotInitialized)
+}
+
+func TestReadStreamAfterClose(t *testing.T) {
+	if _, err := openClosedDemo(t).ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
+		t.Errorf("got %v, want %v", err, goljm.ErrStreamNotInitialized)
 	}
 }
 
 func TestStreamArgumentsAreValidatedBeforeLJM(t *testing.T) {
-	device := &Device{handle: closedHandle} // reaching LJM would give ErrDeviceNotOpen instead
-	checks := map[string]error{
-		"empty scan list":       second(device.StartStream(nil, 25, 1000)),
-		"zero scans per read":   second(device.StartStream([]int{0}, 0, 1000)),
-		"read past a C int":     second(device.StartStream([]int{0, 2}, 1<<30, 1000)),
-		"address out of range":  second(device.StartStream([]int{0, 70000}, 25, 1000)),
-		"burst of zero scans":   third(device.StreamBurst([]int{0}, 100, 0)),
-		"burst with no address": third(device.StreamBurst(nil, 100, 10)),
+	tests := []struct {
+		name string
+		call func(*goljm.Device) error
+	}{
+		{"empty scan list", func(d *goljm.Device) error { _, err := d.StartStream(nil, 25, 1000); return err }},
+		{"zero scans per read", func(d *goljm.Device) error { _, err := d.StartStream([]int{0}, 0, 1000); return err }},
+		{"read past a C int", func(d *goljm.Device) error { _, err := d.StartStream([]int{0, 2}, 1<<30, 1000); return err }},
+		{"address out of range", func(d *goljm.Device) error { _, err := d.StartStream([]int{0, 70000}, 25, 1000); return err }},
+		{"burst of zero scans", func(d *goljm.Device) error { _, _, err := d.StreamBurst([]int{0}, 100, 0); return err }},
+		{"burst with no address", func(d *goljm.Device) error { _, _, err := d.StreamBurst(nil, 100, 10); return err }},
 	}
-	for name, err := range checks {
-		if err == nil || errors.Is(err, ErrDeviceNotOpen) {
-			t.Errorf("%s: got %v, want a validation error", name, err)
-		}
-	}
-}
-
-func third[T, U any](_ T, _ U, err error) error { return err }
-
-func TestReadStreamWithoutStream(t *testing.T) {
-	device := openDemo(t)
-	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
-		t.Errorf("ReadStream: got %v, want %v", err, ErrStreamNotInitialized)
-	}
-	if err := device.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
-		t.Errorf("ReadStream after Close: got %v, want %v", err, ErrStreamNotInitialized)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			// Reaching LJM with a closed device would give ErrDeviceNotOpen instead.
+			if err := test.call(openClosedDemo(t)); err == nil || errors.Is(err, goljm.ErrDeviceNotOpen) {
+				t.Errorf("got %v, want a validation error", err)
+			}
+		})
 	}
 }
 
 // TestStreamOnT7 streams from a real T7 over USB. Set GOLJM_T7=1 to run it.
+// It is one scenario, not a table: each step needs the stream state the last one left.
 func TestStreamOnT7(t *testing.T) {
 	if os.Getenv("GOLJM_T7") != "1" {
 		t.Skip("set GOLJM_T7=1 with a T7 on USB")
 	}
 	requireLJM(t)
-	device, err := OpenS("T7", "USB", IdentifierAny)
+	device, err := goljm.OpenS("T7", "USB", goljm.IdentifierAny)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,8 +90,8 @@ func TestStreamOnT7(t *testing.T) {
 	if err := device.StopStream(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
-		t.Errorf("ReadStream after StopStream: got %v, want %v", err, ErrStreamNotInitialized)
+	if _, err := device.ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
+		t.Errorf("ReadStream after StopStream: got %v, want %v", err, goljm.ErrStreamNotInitialized)
 	}
 	values, _, err := device.StreamBurst([]int{0}, 1000, 100)
 	if err != nil || len(values) != 100 {
@@ -94,10 +100,10 @@ func TestStreamOnT7(t *testing.T) {
 	if _, err := device.StartStream([]int{0}, scansPerRead, 1000); err != nil {
 		t.Fatal(err)
 	}
-	if err := CloseAll(); err != nil {
+	if err := goljm.CloseAll(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := device.ReadStream(); !errors.Is(err, ErrStreamNotInitialized) {
-		t.Errorf("ReadStream after CloseAll: got %v, want %v", err, ErrStreamNotInitialized)
+	if _, err := device.ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
+		t.Errorf("ReadStream after CloseAll: got %v, want %v", err, goljm.ErrStreamNotInitialized)
 	}
 }

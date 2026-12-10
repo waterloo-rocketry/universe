@@ -229,7 +229,8 @@ func HostTick32Bit() (upper, lower uint32, err error) {
 	return upper, lower, nil
 }
 
-// Float32sToBytes converts values to big-endian Modbus bytes.
+// Float32sToBytes converts values to big-endian Modbus bytes, matching LJM exactly.
+// encoding/binary.BigEndian does the same without LJM.
 func Float32sToBytes(values []float32) ([]byte, error) {
 	return toBytes(values, 4, func(bytes *byte) { ljmFLOAT32ToByteArray(&values[0], 0, int32(len(values)), bytes) })
 }
@@ -299,6 +300,7 @@ func fromBytes[T any](bytes []byte, size int, convert func(values *T, count int3
 }
 
 // NumberToIP converts an IPv4 address in LJM's number form to an address.
+// netip.AddrFrom4 with encoding/binary does the same without LJM.
 func NumberToIP(number uint32) (netip.Addr, error) {
 	if err := Load(); err != nil {
 		return netip.Addr{}, err
@@ -329,6 +331,7 @@ func IPToNumber(ip netip.Addr) (uint32, error) {
 }
 
 // NumberToMAC converts a MAC address in LJM's number form to text, such as "00:11:22:33:44:55".
+// net.HardwareAddr formats the same bytes without LJM.
 func NumberToMAC(number uint64) (string, error) {
 	if err := Load(); err != nil {
 		return "", err

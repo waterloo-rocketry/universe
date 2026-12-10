@@ -5,6 +5,7 @@ package goljm_test
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"testing"
 
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
@@ -34,6 +35,15 @@ func TestListAll(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestListAllSRejectsNUL(t *testing.T) {
+	// Without the check, C would read only "T7" and scan.
+	_, err := goljm.ListAllS("T7\x00x", "USB")
+	var ljmErr goljm.Error
+	if err == nil || errors.As(err, &ljmErr) {
+		t.Errorf("got %v, want a validation error", err)
 	}
 }
 
@@ -73,6 +83,9 @@ func TestListAllExtendedRejectsBadQueries(t *testing.T) {
 		{"negative address", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: -1, Count: 2}}, 4},
 		{"address past 65535", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 70000, Count: 2}}, 4},
 		{"count past the address space", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 0, Count: 1 << 20}}, 4},
+		{"counts past the address space in all", []goljm.RegisterQuery{{Address: 0, Count: 1 << 16}, {Address: 0, Count: 1}}, 4},
+		{"maxFound past LJM_LIST_ALL_SIZE", []goljm.RegisterQuery{{Address: 60028, Count: 2}}, 129},
+		{"largest maxFound", []goljm.RegisterQuery{{Address: 60028, Count: 2}}, math.MaxInt},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

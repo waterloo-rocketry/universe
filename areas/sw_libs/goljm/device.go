@@ -20,10 +20,11 @@ const closedHandle = -1
 type Device struct {
 	handle int32
 
-	// streamMutex serializes stream calls, so a Read can't use a buffer sized
+	// streamMutex serializes stream calls, so ReadStream can't use a buffer sized
 	// for a stream that another goroutine has since replaced.
 	streamMutex sync.Mutex
-	stream      *Stream
+	// streamValuesPerRead is the values in one ReadStream, or 0 with no stream running.
+	streamValuesPerRead int
 }
 
 // OpenS opens a device (LJM_OpenS). The arguments are not case-sensitive.
@@ -104,7 +105,7 @@ func (d *Device) Info() (HandleInfo, error) {
 func (d *Device) Close() error {
 	d.streamMutex.Lock()
 	defer d.streamMutex.Unlock()
-	d.stream = nil
+	d.streamValuesPerRead = 0
 	err := check(ljmClose(d.handle))
 	if failed(err) {
 		return err

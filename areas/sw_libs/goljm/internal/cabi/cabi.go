@@ -12,6 +12,12 @@ import (
 // MaxNameSize is LJM_MAX_NAME_SIZE, the buffer size for names that LJM writes.
 const MaxNameSize = 256
 
+// ListAllSize is LJM_LIST_ALL_SIZE, the most devices LJM_ListAll and LJM_ListAllS return.
+const ListAllSize = 128
+
+// BytesPerRegister is LJM_BYTES_PER_REGISTER.
+const BytesPerRegister = 2
+
 // String returns the text before the first NUL in buffer, or all of buffer if it has no NUL.
 func String(buffer []byte) string {
 	if end := bytes.IndexByte(buffer, 0); end >= 0 {

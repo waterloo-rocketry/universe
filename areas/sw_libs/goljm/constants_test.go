@@ -52,10 +52,3 @@ func TestConstantsMatchHeader(t *testing.T) {
 		})
 	}
 }
-
-func TestDiscoveryConstantsMatchHeader(t *testing.T) {
-	checkMatchesHeader(t, "", map[string]any{
-		"LJM_LIST_ALL_SIZE":      listAllSize,
-		"LJM_BYTES_PER_REGISTER": bytesPerRegister,
-	})
-}

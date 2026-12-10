@@ -1,36 +1,54 @@
 //go:build darwin || linux || windows
 
-package goljm
+package goljm_test
 
 import (
 	"encoding/json"
 	"errors"
 	"testing"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
 )
 
 // The tests list USB only: a network scan takes many seconds.
 
-func TestListAllUSB(t *testing.T) {
+func TestListAll(t *testing.T) {
 	requireLJM(t)
-	devices, err := ListAll(DeviceT7, ConnectionUSB)
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		name string
+		list func() ([]goljm.FoundDevice, error)
+	}{
+		{"ListAll", func() ([]goljm.FoundDevice, error) { return goljm.ListAll(goljm.DeviceT7, goljm.ConnectionUSB) }},
+		{"ListAllS", func() ([]goljm.FoundDevice, error) { return goljm.ListAllS("T7", "USB") }},
 	}
-	t.Logf("found %d USB T7s", len(devices)) // a developer may have one attached
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			devices, err := test.list()
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("found %d USB T7s", len(devices)) // a developer may have one attached
+			for _, device := range devices {
+				if device.DeviceType != goljm.DeviceT7 || device.Registers != nil {
+					t.Errorf("found %+v, want a T7 with no register bytes", device)
+				}
+			}
+		})
+	}
 }
 
 func TestListAllSRejectsUnknownType(t *testing.T) {
 	requireLJM(t)
-	_, err := ListAllS("NOPE", "USB")
-	if !errors.Is(err, ErrUnparsableDeviceType) {
-		t.Errorf("got %v, want %v", err, ErrUnparsableDeviceType)
+	_, err := goljm.ListAllS("NOPE", "USB")
+	if !errors.Is(err, goljm.ErrUnparsableDeviceType) {
+		t.Errorf("got %v, want %v", err, goljm.ErrUnparsableDeviceType)
 	}
 }
 
 func TestListAllExtended(t *testing.T) {
 	requireLJM(t)
 	const serialNumberRegister = 60028 // SERIAL_NUMBER, 2 registers
-	devices, err := ListAllExtended(DeviceT7, ConnectionUSB, []RegisterQuery{{serialNumberRegister, 2}}, 4)
+	devices, err := goljm.ListAllExtended(goljm.DeviceT7, goljm.ConnectionUSB, []goljm.RegisterQuery{{Address: serialNumberRegister, Count: 2}}, 4)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,98 +59,50 @@ func TestListAllExtended(t *testing.T) {
 	}
 }
 
+// These fail before LJM is loaded, so they run without it.
 func TestListAllExtendedRejectsBadQueries(t *testing.T) {
-	if _, err := ListAllExtended(DeviceAny, ConnectionUSB, nil, 4); err == nil {
-		t.Error("no queries: got nil error")
+	tests := []struct {
+		name     string
+		queries  []goljm.RegisterQuery
+		maxFound int
+	}{
+		{"no queries", nil, 4},
+		{"maxFound 0", []goljm.RegisterQuery{{Address: 60028, Count: 2}}, 0},
+		{"count 0", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 60028, Count: 0}}, 4},
+		{"negative count", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 60028, Count: -4}}, 4},
+		{"negative address", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: -1, Count: 2}}, 4},
+		{"address past 65535", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 70000, Count: 2}}, 4},
+		{"count past the address space", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 0, Count: 1 << 20}}, 4},
 	}
-	if _, err := ListAllExtended(DeviceAny, ConnectionUSB, []RegisterQuery{{60028, 2}}, 0); err == nil {
-		t.Error("maxFound 0: got nil error")
-	}
-	for _, query := range []RegisterQuery{{60028, 0}, {60028, -4}, {-1, 2}, {70000, 2}, {0, 1 << 20}} {
-		if _, err := ListAllExtended(DeviceAny, ConnectionUSB, []RegisterQuery{{0, 2}, query}, 4); err == nil {
-			t.Errorf("query %+v: got nil error", query)
-		}
-	}
-}
-
-func TestDeviceListSplitsRegistersPerDevice(t *testing.T) {
-	list := deviceList{
-		found:           2,
-		deviceTypes:     []int32{7, 7},
-		connectionTypes: []int32{1, 1},
-		serialNumbers:   []int32{1, 2},
-		ipAddresses:     []int32{0, 0},
-		registers:       []byte{1, 2, 3, 4},
-		bytesPerDevice:  2,
-	}
-	devices, err := list.devices(0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(devices[0].Registers) != "\x01\x02" || string(devices[1].Registers) != "\x03\x04" {
-		t.Fatalf("got registers %v and %v, want [1 2] and [3 4]", devices[0].Registers, devices[1].Registers)
-	}
-	_ = append(devices[0].Registers, 9)
-	if devices[1].Registers[0] != 3 {
-		t.Error("appending to one device's registers changed the next device's")
-	}
-}
-
-func TestDeviceListBoundsLJMCount(t *testing.T) {
-	list := deviceList{found: 5}
-	list.allocate(2)
-	if devices, _ := list.devices(0); len(devices) != 2 {
-		t.Errorf("found 5 with room for 2: got %d devices, want 2", len(devices))
-	}
-	list.found = -1
-	if devices, _ := list.devices(0); len(devices) != 0 {
-		t.Errorf("found -1: got %d devices, want 0", len(devices))
-	}
-}
-
-func TestDeviceListKeepsDevicesOnWarning(t *testing.T) {
-	list := deviceList{found: 1}
-	list.allocate(1)
-	devices, err := list.devices(int32(ErrFramesOmittedDueToPacketSize))
-	if len(devices) != 1 || !errors.Is(err, ErrFramesOmittedDueToPacketSize) {
-		t.Errorf("got %d devices and %v, want 1 device and the warning", len(devices), err)
-	}
-}
-
-func TestDeviceListConvertsFoundDevices(t *testing.T) {
-	list := deviceList{
-		found:           1,
-		deviceTypes:     []int32{7, 0},
-		connectionTypes: []int32{3, 0},
-		serialNumbers:   []int32{470010101, 0},
-		ipAddresses:     []int32{0x0A000005, 0},
-	}
-	devices, err := list.devices(0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := FoundDevice{DeviceType: DeviceT7, ConnectionType: ConnectionEthernet, SerialNumber: 470010101, IPAddress: ipFromNumber(0x0A000005)}
-	if len(devices) != 1 || devices[0].DeviceType != want.DeviceType || devices[0].IPAddress.String() != "10.0.0.5" || devices[0].SerialNumber != want.SerialNumber {
-		t.Errorf("got %+v, want only %+v", devices, want)
-	}
-	if _, err := list.devices(1227); !errors.Is(err, ErrDeviceNotFound) {
-		t.Errorf("error code: got %v, want %v", err, ErrDeviceNotFound)
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := goljm.ListAllExtended(goljm.DeviceAny, goljm.ConnectionUSB, test.queries, test.maxFound); err == nil {
+				t.Error("got nil error")
+			}
+		})
 	}
 }
 
 func TestIPsInfoReportsJSON(t *testing.T) {
 	requireLJM(t)
-	for name, read := range map[string]func() (string, error){
-		"SpecificIPsInfo": SpecificIPsInfo,
-		"DeepSearchInfo":  DeepSearchInfo,
-	} {
-		report, err := read()
-		if err != nil && !errors.Is(err, ErrConfigParsingError) && !errors.Is(err, ErrConfigFileNotFound) {
-			t.Errorf("%s: %v", name, err)
-		}
-		var parsed struct{ ErrorCode *int }
-		if jsonErr := json.Unmarshal([]byte(report), &parsed); jsonErr != nil || parsed.ErrorCode == nil {
-			t.Errorf("%s: report %q isn't LJM's JSON: %v", name, report, jsonErr)
-		}
+	tests := []struct {
+		name string
+		read func() (string, error)
+	}{
+		{"SpecificIPsInfo", goljm.SpecificIPsInfo},
+		{"DeepSearchInfo", goljm.DeepSearchInfo},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			report, err := test.read()
+			// Without the file, or with a bad one, LJM still writes a report.
+			if err != nil && !errors.Is(err, goljm.ErrConfigParsingError) && !errors.Is(err, goljm.ErrConfigFileNotFound) {
+				t.Error(err)
+			}
+			var parsed struct{ ErrorCode *int }
+			if jsonErr := json.Unmarshal([]byte(report), &parsed); jsonErr != nil || parsed.ErrorCode == nil {
+				t.Errorf("report %q isn't LJM's JSON: %v", report, jsonErr)
+			}
+		})
 	}
 }

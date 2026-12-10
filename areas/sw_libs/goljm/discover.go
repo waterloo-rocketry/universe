@@ -8,6 +8,9 @@ import (
 	"math"
 	"net/netip"
 	"unsafe"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/devicelist"
 )
 
 // FoundDevice is a device that ListAll found. It may be opened with Open.
@@ -27,11 +30,10 @@ func ListAll(deviceType DeviceType, connectionType ConnectionType) ([]FoundDevic
 	if err := Load(); err != nil {
 		return nil, err
 	}
-	var list deviceList
-	list.allocate(listAllSize)
-	code := ljmListAll(int32(deviceType), int32(connectionType), &list.found,
-		&list.deviceTypes[0], &list.connectionTypes[0], &list.serialNumbers[0], &list.ipAddresses[0])
-	return list.devices(code)
+	list := devicelist.New(cabi.ListAllSize, 0)
+	code := ljmListAll(int32(deviceType), int32(connectionType), &list.Found,
+		&list.DeviceTypes[0], &list.ConnectionTypes[0], &list.SerialNumbers[0], &list.IPAddresses[0])
+	return foundDevices(list, code)
 }
 
 // ListAllS is ListAll with type names, such as "T7" and "USB", or "ANY".
@@ -39,11 +41,10 @@ func ListAllS(deviceType, connectionType string) ([]FoundDevice, error) {
 	if err := Load(); err != nil {
 		return nil, err
 	}
-	var list deviceList
-	list.allocate(listAllSize)
-	code := ljmListAllS(deviceType, connectionType, &list.found,
-		&list.deviceTypes[0], &list.connectionTypes[0], &list.serialNumbers[0], &list.ipAddresses[0])
-	return list.devices(code)
+	list := devicelist.New(cabi.ListAllSize, 0)
+	code := ljmListAllS(deviceType, connectionType, &list.Found,
+		&list.DeviceTypes[0], &list.ConnectionTypes[0], &list.SerialNumbers[0], &list.IPAddresses[0])
+	return foundDevices(list, code)
 }
 
 // RegisterQuery asks ListAllExtended to read Count registers starting at Address.
@@ -72,55 +73,33 @@ func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queri
 		addresses[i], counts[i] = int32(query.Address), int32(query.Count)
 		registersPerDevice += query.Count
 	}
-	var list deviceList
-	list.allocate(maxFound)
-	list.bytesPerDevice = registersPerDevice * bytesPerRegister
-	list.registers = make([]byte, maxFound*list.bytesPerDevice)
+	list := devicelist.New(maxFound, registersPerDevice*cabi.BytesPerRegister)
 	code := ljmListAllExtended(int32(deviceType), int32(connectionType), int32(len(queries)), &addresses[0], &counts[0],
-		int32(maxFound), &list.found, &list.deviceTypes[0], &list.connectionTypes[0], &list.serialNumbers[0], &list.ipAddresses[0],
-		&list.registers[0])
-	return list.devices(code)
+		int32(maxFound), &list.Found, &list.DeviceTypes[0], &list.ConnectionTypes[0], &list.SerialNumbers[0], &list.IPAddresses[0],
+		&list.Registers[0])
+	return foundDevices(list, code)
 }
 
 // maxRegisterQuery caps one RegisterQuery, so the buffer size can't overflow.
 // No Modbus register range is larger than the 65536-register address space.
 const maxRegisterQuery = math.MaxUint16 + 1
 
-// deviceList holds the arrays that LJM's list functions fill in.
-type deviceList struct {
-	found                                                    int32
-	deviceTypes, connectionTypes, serialNumbers, ipAddresses []int32
-	// registers holds bytesPerDevice bytes per device, for ListAllExtended only.
-	registers      []byte
-	bytesPerDevice int
-}
-
-func (l *deviceList) allocate(size int) {
-	l.deviceTypes = make([]int32, size)
-	l.connectionTypes = make([]int32, size)
-	l.serialNumbers = make([]int32, size)
-	l.ipAddresses = make([]int32, size)
-}
-
-// devices converts what LJM found. It returns devices alongside a warning, and none with other errors.
-func (l *deviceList) devices(code int32) ([]FoundDevice, error) {
+// foundDevices converts what LJM found. It returns devices alongside a warning, and none with other errors.
+func foundDevices(list *devicelist.List, code int32) ([]FoundDevice, error) {
 	err := check(code)
 	var ljmError Error
 	if err != nil && !(errors.As(err, &ljmError) && ljmError.IsWarning()) {
 		return nil, err
 	}
-	// Don't trust LJM's count past the arrays it filled.
-	devices := make([]FoundDevice, min(max(int(l.found), 0), len(l.deviceTypes)))
-	for i := range devices {
+	found := list.Devices()
+	devices := make([]FoundDevice, len(found))
+	for i, device := range found {
 		devices[i] = FoundDevice{
-			DeviceType:     DeviceType(l.deviceTypes[i]),
-			ConnectionType: ConnectionType(l.connectionTypes[i]),
-			SerialNumber:   int(l.serialNumbers[i]),
-			IPAddress:      ipFromNumber(uint32(l.ipAddresses[i])),
-		}
-		if l.registers != nil {
-			start, end := i*l.bytesPerDevice, (i+1)*l.bytesPerDevice
-			devices[i].Registers = l.registers[start:end:end] // capped, so an append can't overwrite the next device
+			DeviceType:     DeviceType(device.DeviceType),
+			ConnectionType: ConnectionType(device.ConnectionType),
+			SerialNumber:   int(device.SerialNumber),
+			IPAddress:      device.IPAddress,
+			Registers:      device.Registers,
 		}
 	}
 	return devices, err

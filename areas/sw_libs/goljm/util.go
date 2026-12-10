@@ -13,14 +13,15 @@ type LogLevel int32
 
 // Log levels, from LabJackM.h.
 const (
-	LogTrace   LogLevel = 2
-	LogDebug   LogLevel = 4
-	LogInfo    LogLevel = 6
-	LogPacket  LogLevel = 7
-	LogWarning LogLevel = 8
-	LogUser    LogLevel = 9
-	LogError   LogLevel = 10
-	LogFatal   LogLevel = 12
+	LogStreamPacket LogLevel = 1
+	LogTrace        LogLevel = 2
+	LogDebug        LogLevel = 4
+	LogInfo         LogLevel = 6
+	LogPacket       LogLevel = 7
+	LogWarning      LogLevel = 8
+	LogUser         LogLevel = 9
+	LogError        LogLevel = 10
+	LogFatal        LogLevel = 12
 )
 
 // ThermocoupleType is a thermocouple type for TCVoltsToTemp.

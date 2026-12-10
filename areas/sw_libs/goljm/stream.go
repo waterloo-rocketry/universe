@@ -7,15 +7,6 @@ import (
 	"math"
 )
 
-// Stream values with special meanings.
-const (
-	// DummyValue (LJM_DUMMY_VALUE) fills every value of a scan that was lost
-	// when the device's buffer overflowed. The scan keeps its place, so later scans keep their times.
-	DummyValue = -9999.0
-	// ScanNotRead (LJM_SCAN_NOT_READ) marks a value that LJM didn't receive.
-	ScanNotRead = -8888.0
-)
-
 // StreamBatch is the data from one Device.ReadStream.
 type StreamBatch struct {
 	// Values holds scansPerRead scans, each with one value per scan-list address, in scan-list order.

@@ -3,7 +3,8 @@
 package goljm
 
 // LJM's constants. constants_test.go checks each one that LabJackM.h defines against
-// the copy in internal/ljmheader. Buffer sizes are in internal/cabi. The error codes are in errors_generated.go.
+// the copy in internal/ljmheader. Buffer sizes are in internal/cabi.
+// The error codes are in errors_generated.go.
 
 // DeviceType is an LJM device type (LJM_dt*).
 type DeviceType int32
@@ -59,4 +60,13 @@ const (
 	TypeByte DataType = 99
 	// TypeInvalid marks an address that LJM doesn't know (LJM_INVALID_NAME_ADDRESS).
 	TypeInvalid DataType = -1
+)
+
+// Stream values with special meanings.
+const (
+	// DummyValue (LJM_DUMMY_VALUE) fills every value of a scan that was lost
+	// when the device's buffer overflowed. The scan keeps its place, so later scans keep their times.
+	DummyValue = -9999.0
+	// ScanNotRead (LJM_SCAN_NOT_READ) marks a value that LJM didn't receive.
+	ScanNotRead = -8888.0
 )

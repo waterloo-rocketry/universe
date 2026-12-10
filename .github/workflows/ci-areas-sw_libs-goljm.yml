@@ -31,13 +31,23 @@ jobs:
     # Only Linux: production runs on Linux, and lint vets the macOS and Windows code.
     name: Test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       CGO_ENABLED: "1" # -race needs cgo
+      GOLJM_REQUIRE_LJM: "1" # LJM is installed below, so its tests must run, not skip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: areas/sw_libs/goljm/go.mod
           cache-dependency-path: areas/sw_libs/goljm/go.sum
+      - name: Install LJM
+        working-directory: ${{ runner.temp }}
+        run: |
+          # The installer is pinned by date and checked by SHA-256.
+          curl -sSLo ljm.zip https://files.labjack.com/installers/LJM/Linux/x64/release/LabJack-LJM_2025-05-07.zip
+          echo "d6a809d61b7beee786a97e1def7061bd1f31448232db32498502feb4e8726bce  ljm.zip" | sha256sum -c -
+          unzip -q ljm.zip
+          sudo ./labjack_ljm_installer.run --nox11 -- --without-kipling --no-restart-device-rules
       - name: Test
-        run: go test -race -count=1 ./...
+        run: go test -race -count=1 -v ./...

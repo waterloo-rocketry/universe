@@ -10,6 +10,9 @@ import (
 
 // ReadName reads one register by name, such as "AIN0".
 func (d *Device) ReadName(name string) (float64, error) {
+	if err := checkNoNUL(name); err != nil {
+		return 0, err
+	}
 	var value float64
 	err := check(ljmEReadName(d.handle, name, &value))
 	return value, err
@@ -17,6 +20,9 @@ func (d *Device) ReadName(name string) (float64, error) {
 
 // WriteName writes one register by name.
 func (d *Device) WriteName(name string, value float64) error {
+	if err := checkNoNUL(name); err != nil {
+		return err
+	}
 	return check(ljmEWriteName(d.handle, name, value))
 }
 
@@ -42,6 +48,9 @@ func (d *Device) WriteAddress(address int, dataType DataType, value float64) err
 
 // NameToAddress looks up a register name in LJM's constants. It doesn't talk to a device.
 func NameToAddress(name string) (address int, dataType DataType, err error) {
+	if err = checkNoNUL(name); err != nil {
+		return 0, 0, err
+	}
 	if err = Load(); err != nil {
 		return 0, 0, err
 	}

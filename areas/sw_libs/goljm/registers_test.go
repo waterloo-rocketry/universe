@@ -27,8 +27,27 @@ func TestReadAndWriteByAddressOnDemoDevice(t *testing.T) {
 	if err := device.WriteAddress(address, dataType, 1.5); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := device.ReadAddress(address, dataType); err != nil {
-		t.Fatal(err)
+	if value, err := device.ReadAddress(address, dataType); err != nil || value != 0 {
+		t.Errorf("ReadAddress(DAC0) = %v, %v; want 0, nil", value, err)
+	}
+}
+
+func TestOutOfRangeAddressesAreRejected(t *testing.T) {
+	device := openDemo(t)
+	// 1<<32 + 1000 would wrap to DAC0 (address 1000) in a C int.
+	for _, address := range []int{-1, 65536, 1<<32 + 1000} {
+		if err := device.WriteAddress(address, TypeFloat32, 5); !errors.Is(err, ErrInvalidAddress) {
+			t.Errorf("WriteAddress(%d): got %v, want %v", address, err, ErrInvalidAddress)
+		}
+		if _, err := device.ReadAddress(address, TypeFloat32); !errors.Is(err, ErrInvalidAddress) {
+			t.Errorf("ReadAddress(%d): got %v, want %v", address, err, ErrInvalidAddress)
+		}
+		if _, err := AddressToType(address); !errors.Is(err, ErrInvalidAddress) {
+			t.Errorf("AddressToType(%d): got %v, want %v", address, err, ErrInvalidAddress)
+		}
+		if _, err := AddressesToTypes([]int{0, address}); !errors.Is(err, ErrInvalidAddress) {
+			t.Errorf("AddressesToTypes with %d: got %v, want %v", address, err, ErrInvalidAddress)
+		}
 	}
 }
 
@@ -53,7 +72,7 @@ func TestClosedDeviceRejectsReadsAndWrites(t *testing.T) {
 	if _, err := device.ReadName("AIN0"); !errors.Is(err, ErrDeviceNotOpen) {
 		t.Errorf("ReadName: got %v, want %v", err, ErrDeviceNotOpen)
 	}
-	if err := device.WriteAddress(1000, Float32, 1); !errors.Is(err, ErrDeviceNotOpen) {
+	if err := device.WriteAddress(1000, TypeFloat32, 1); !errors.Is(err, ErrDeviceNotOpen) {
 		t.Errorf("WriteAddress: got %v, want %v", err, ErrDeviceNotOpen)
 	}
 }
@@ -65,9 +84,9 @@ func TestNameToAddress(t *testing.T) {
 		address  int
 		dataType DataType
 	}{
-		"AIN0":          {0, Float32},
-		"DAC0":          {1000, Float32},
-		"SERIAL_NUMBER": {60028, Uint32},
+		"AIN0":          {0, TypeFloat32},
+		"DAC0":          {1000, TypeFloat32},
+		"SERIAL_NUMBER": {60028, TypeUint32},
 	} {
 		address, dataType, err := NameToAddress(name)
 		if err != nil || address != want.address || dataType != want.dataType {
@@ -76,23 +95,24 @@ func TestNameToAddress(t *testing.T) {
 	}
 }
 
+// 65000 is in the Modbus range but isn't a T-series register.
 func TestAddressToType(t *testing.T) {
 	requireLJM(t)
-	if dataType, err := AddressToType(60028); err != nil || dataType != Uint32 {
-		t.Errorf("AddressToType(60028) = %d, %v; want Uint32, nil", dataType, err)
+	if dataType, err := AddressToType(60028); err != nil || dataType != TypeUint32 {
+		t.Errorf("AddressToType(60028) = %d, %v; want TypeUint32, nil", dataType, err)
 	}
-	if _, err := AddressToType(123456); !errors.Is(err, ErrInvalidAddress) {
+	if _, err := AddressToType(65000); !errors.Is(err, ErrInvalidAddress) {
 		t.Errorf("unknown address: got %v, want %v", err, ErrInvalidAddress)
 	}
 }
 
 func TestAddressesToTypesMarksUnknownAddresses(t *testing.T) {
 	requireLJM(t)
-	types, err := AddressesToTypes([]int{0, 123456, 60028})
+	types, err := AddressesToTypes([]int{0, 65000, 60028})
 	if !errors.Is(err, ErrInvalidAddress) {
 		t.Errorf("got %v, want %v", err, ErrInvalidAddress)
 	}
-	if want := []DataType{Float32, -1, Uint32}; len(types) != 3 || types[0] != want[0] || types[1] != want[1] || types[2] != want[2] {
+	if want := []DataType{TypeFloat32, TypeInvalid, TypeUint32}; len(types) != 3 || types[0] != want[0] || types[1] != want[1] || types[2] != want[2] {
 		t.Errorf("got types %v, want %v", types, want)
 	}
 	if _, err := AddressesToTypes(nil); err == nil {

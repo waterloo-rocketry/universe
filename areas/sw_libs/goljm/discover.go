@@ -101,8 +101,7 @@ const maxRegisterQuery = math.MaxUint16 + 1
 // foundDevices returns devices on success or a warning, and nil on other errors.
 func foundDevices(list *devicelist.List, code int32) ([]FoundDevice, error) {
 	err := check(code)
-	var ljmError Error
-	if err != nil && !(errors.As(err, &ljmError) && ljmError.IsWarning()) {
+	if failed(err) {
 		return nil, err
 	}
 	found := list.Devices()

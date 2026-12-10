@@ -4,6 +4,9 @@ package goljm
 
 import "fmt"
 
+// The stream-out calls don't take the device's stream lock, so a goroutine can keep
+// a stream-out queue full while another blocks in Stream.Read.
+
 // streamOutCount is how many stream-outs a T-series device has.
 const streamOutCount = 4
 
@@ -21,7 +24,7 @@ func (d *Device) InitializeAperiodicStreamOut(index, targetAddress int, scanRate
 // WriteAperiodicStreamOut queues values on an aperiodic stream-out.
 // It returns how many more values LJM's queue can take.
 func (d *Device) WriteAperiodicStreamOut(index int, values []float64) (int, error) {
-	if _, err := checkStreamOut(index, 0); err != nil {
+	if err := checkStreamOutIndex(index); err != nil {
 		return 0, err
 	}
 	if err := checkCount(len(values)); err != nil {
@@ -46,8 +49,15 @@ func (d *Device) PeriodicStreamOut(index, targetAddress int, scanRate float64, v
 }
 
 func checkStreamOut(index, targetAddress int) (int32, error) {
-	if index < 0 || index >= streamOutCount {
-		return 0, fmt.Errorf("goljm: stream-out index %d must be 0 to %d", index, streamOutCount-1)
+	if err := checkStreamOutIndex(index); err != nil {
+		return 0, err
 	}
 	return toCAddress(targetAddress)
+}
+
+func checkStreamOutIndex(index int) error {
+	if index < 0 || index >= streamOutCount {
+		return fmt.Errorf("goljm: stream-out index %d must be 0 to %d", index, streamOutCount-1)
+	}
+	return nil
 }

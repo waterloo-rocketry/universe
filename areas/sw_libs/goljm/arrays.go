@@ -109,9 +109,6 @@ func (d *Device) WriteAddressByteArray(address int, data []byte) error {
 	return checkFrames(ljmEWriteAddressByteArray(d.handle, cAddress, int32(len(data)), &buffer[0], &errorAddress), errorAddress)
 }
 
-// maxStringLength is LJM_STRING_MAX_SIZE, the longest string register value, without its NUL.
-const maxStringLength = 49
-
 // ReadNameString reads a string register, such as "DEVICE_NAME_DEFAULT".
 // A register of another type returns ErrFunctionDoesNotSupportThisType.
 func (d *Device) ReadNameString(name string) (string, error) {

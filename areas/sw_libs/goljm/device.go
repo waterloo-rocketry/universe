@@ -102,6 +102,9 @@ func (d *Device) Info() (HandleInfo, error) {
 // Close is not safe to call while another call uses d. LJM can give the same handle
 // number to a later Open.
 func (d *Device) Close() error {
+	d.streamMutex.Lock()
+	defer d.streamMutex.Unlock()
+	d.stream = nil
 	err := check(ljmClose(d.handle))
 	if failed(err) {
 		return err

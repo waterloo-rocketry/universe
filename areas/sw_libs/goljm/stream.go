@@ -76,6 +76,8 @@ func (s *Stream) Read() (StreamBatch, error) {
 }
 
 // Stop stops the stream. Data that LJM already collected is lost.
+// It waits for a Read in progress, up to LJM's stream read timeout.
+// The Stream is released even if LJM returns an error, so a new StartStream can follow.
 func (s *Stream) Stop() error {
 	d := s.device
 	d.streamMutex.Lock()

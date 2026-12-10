@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
 )
 
 // WriteLibraryConfig sets a numeric library config, such as "LJM_SEND_RECEIVE_TIMEOUT_MS".
@@ -51,9 +53,9 @@ func ReadLibraryConfigString(parameter string) (string, error) {
 	if err := Load(); err != nil {
 		return "", err
 	}
-	buffer := make([]byte, maxNameSize)
+	buffer := make([]byte, cabi.MaxNameSize)
 	err := check(ljmReadLibraryConfigStringS(parameter, &buffer[0]))
-	return cString(buffer), err
+	return cabi.String(buffer), err
 }
 
 // LoadConfigurationFile loads library configs from a JSON file.
@@ -120,9 +122,9 @@ func LookupConstantName(scope string, value float64) (string, error) {
 	if err := Load(); err != nil {
 		return "", err
 	}
-	buffer := make([]byte, maxNameSize)
+	buffer := make([]byte, cabi.MaxNameSize)
 	err := check(ljmLookupConstantName(scope, value, &buffer[0]))
-	return cString(buffer), err
+	return cabi.String(buffer), err
 }
 
 // Log writes text to LJM's log at level. LJM_DEBUG_LOG_MODE must enable logging.
@@ -268,12 +270,12 @@ func NumberToIP(number uint32) (netip.Addr, error) {
 	if err := Load(); err != nil {
 		return netip.Addr{}, err
 	}
-	buffer := make([]byte, ipv4StringSize)
+	buffer := make([]byte, cabi.IPv4StringSize)
 	err := check(ljmNumberToIP(number, &buffer[0]))
 	if failed(err) {
 		return netip.Addr{}, err
 	}
-	ip, parseErr := netip.ParseAddr(cString(buffer))
+	ip, parseErr := netip.ParseAddr(cabi.String(buffer))
 	if parseErr != nil {
 		return netip.Addr{}, parseErr
 	}
@@ -299,9 +301,9 @@ func NumberToMAC(number uint64) (string, error) {
 	if err := Load(); err != nil {
 		return "", err
 	}
-	buffer := make([]byte, macStringSize)
+	buffer := make([]byte, cabi.MACStringSize)
 	err := check(ljmNumberToMAC(number, &buffer[0]))
-	return cString(buffer), err
+	return cabi.String(buffer), err
 }
 
 // MACToNumber converts MAC address text to LJM's number form.

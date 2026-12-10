@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/netip"
+	"strings"
 	"time"
 )
 
@@ -46,6 +47,9 @@ const (
 
 // WriteLibraryConfig sets a numeric library config, such as "LJM_SEND_RECEIVE_TIMEOUT_MS".
 func WriteLibraryConfig(parameter string, value float64) error {
+	if err := checkNoNUL(parameter); err != nil {
+		return err
+	}
 	if err := Load(); err != nil {
 		return err
 	}
@@ -54,6 +58,9 @@ func WriteLibraryConfig(parameter string, value float64) error {
 
 // WriteLibraryConfigString sets a text library config, such as "LJM_DEBUG_LOG_FILE".
 func WriteLibraryConfigString(parameter, value string) error {
+	if err := checkNoNUL(parameter, value); err != nil {
+		return err
+	}
 	if err := Load(); err != nil {
 		return err
 	}
@@ -62,6 +69,9 @@ func WriteLibraryConfigString(parameter, value string) error {
 
 // ReadLibraryConfig returns a numeric library config.
 func ReadLibraryConfig(parameter string) (float64, error) {
+	if err := checkNoNUL(parameter); err != nil {
+		return 0, err
+	}
 	if err := Load(); err != nil {
 		return 0, err
 	}
@@ -72,6 +82,9 @@ func ReadLibraryConfig(parameter string) (float64, error) {
 
 // ReadLibraryConfigString returns a text library config.
 func ReadLibraryConfigString(parameter string) (string, error) {
+	if err := checkNoNUL(parameter); err != nil {
+		return "", err
+	}
 	if err := Load(); err != nil {
 		return "", err
 	}
@@ -82,6 +95,9 @@ func ReadLibraryConfigString(parameter string) (string, error) {
 
 // LoadConfigurationFile loads library configs from a JSON file.
 func LoadConfigurationFile(fileName string) error {
+	if err := checkNoNUL(fileName); err != nil {
+		return err
+	}
 	if err := Load(); err != nil {
 		return err
 	}
@@ -99,6 +115,9 @@ func LoadConstants() error {
 
 // LoadConstantsFromFile loads register constants from a JSON file.
 func LoadConstantsFromFile(fileName string) error {
+	if err := checkNoNUL(fileName); err != nil {
+		return err
+	}
 	if err := Load(); err != nil {
 		return err
 	}
@@ -107,6 +126,9 @@ func LoadConstantsFromFile(fileName string) error {
 
 // LoadConstantsFromString loads register constants from JSON text.
 func LoadConstantsFromString(json string) error {
+	if err := checkNoNUL(json); err != nil {
+		return err
+	}
 	if err := Load(); err != nil {
 		return err
 	}
@@ -116,6 +138,9 @@ func LoadConstantsFromString(json string) error {
 // LookupConstantValue returns the value of a named constant in scope,
 // such as scope "STREAM_TRIGGER_INDEX" and name "DIO0_EF_INDEX".
 func LookupConstantValue(scope, name string) (float64, error) {
+	if err := checkNoNUL(scope, name); err != nil {
+		return 0, err
+	}
 	if err := Load(); err != nil {
 		return 0, err
 	}
@@ -126,6 +151,9 @@ func LookupConstantValue(scope, name string) (float64, error) {
 
 // LookupConstantName returns the name of the constant in scope with value.
 func LookupConstantName(scope string, value float64) (string, error) {
+	if err := checkNoNUL(scope); err != nil {
+		return "", err
+	}
 	if err := Load(); err != nil {
 		return "", err
 	}
@@ -136,6 +164,9 @@ func LookupConstantName(scope string, value float64) (string, error) {
 
 // Log writes text to LJM's log at level. LJM_DEBUG_LOG_MODE must enable logging.
 func Log(level LogLevel, text string) error {
+	if err := checkNoNUL(text); err != nil {
+		return err
+	}
 	if err := Load(); err != nil {
 		return err
 	}
@@ -153,7 +184,7 @@ func ResetLog() error {
 // StartInterval starts a repeating timer with the given period. id is any
 // number you choose to name the timer in WaitForNextInterval and CleanInterval.
 func StartInterval(id int32, period time.Duration) error {
-	if period <= 0 || period.Microseconds() > math.MaxInt32 {
+	if period < time.Microsecond || period.Microseconds() > math.MaxInt32 {
 		return fmt.Errorf("goljm: interval period %v must be from 1µs to %v", period, time.Duration(math.MaxInt32)*time.Microsecond)
 	}
 	if err := Load(); err != nil {
@@ -273,10 +304,15 @@ func NumberToIP(number uint32) (netip.Addr, error) {
 		return netip.Addr{}, err
 	}
 	buffer := make([]byte, ipv4StringSize)
-	if err := check(ljmNumberToIP(number, &buffer[0])); err != nil {
+	err := check(ljmNumberToIP(number, &buffer[0]))
+	if failed(err) {
 		return netip.Addr{}, err
 	}
-	return netip.ParseAddr(cString(buffer))
+	ip, parseErr := netip.ParseAddr(cString(buffer))
+	if parseErr != nil {
+		return netip.Addr{}, parseErr
+	}
+	return ip, err
 }
 
 // IPToNumber converts an IPv4 address to LJM's number form.
@@ -304,6 +340,9 @@ func NumberToMAC(number uint64) (string, error) {
 
 // MACToNumber converts MAC address text to LJM's number form.
 func MACToNumber(mac string) (uint64, error) {
+	if err := checkNoNUL(mac); err != nil {
+		return 0, err
+	}
 	if err := Load(); err != nil {
 		return 0, err
 	}
@@ -321,4 +360,14 @@ func TCVoltsToTemp(tcType ThermocoupleType, volts, coldJunctionK float64) (float
 	var temperatureK float64
 	err := check(ljmTCVoltsToTemp(int32(tcType), volts, coldJunctionK, &temperatureK))
 	return temperatureK, err
+}
+
+// checkNoNUL rejects text with a NUL byte, which C would read as the end of the string.
+func checkNoNUL(texts ...string) error {
+	for _, text := range texts {
+		if strings.IndexByte(text, 0) >= 0 {
+			return fmt.Errorf("goljm: text %q has a NUL byte", text)
+		}
+	}
+	return nil
 }

@@ -119,7 +119,7 @@ func TestInterval(t *testing.T) {
 }
 
 func TestIntervalRejectsBadPeriod(t *testing.T) {
-	for _, period := range []time.Duration{0, -time.Second, time.Hour} {
+	for _, period := range []time.Duration{0, -time.Second, 500 * time.Nanosecond, time.Hour} {
 		if err := StartInterval(1, period); err == nil {
 			t.Errorf("StartInterval(%v) succeeded", period)
 		}
@@ -225,5 +225,14 @@ func TestTCVoltsToTemp(t *testing.T) {
 	got, err = TCVoltsToTemp(ThermocoupleK, 0.004096, 273.15)
 	if err != nil || math.Abs(got-373.15) > 0.5 {
 		t.Fatalf("TCVoltsToTemp = %v, %v; want about 373.15", got, err)
+	}
+}
+
+func TestStringsRejectNUL(t *testing.T) {
+	if err := WriteLibraryConfigString("LJM_AUTO_IPS_FILE", "a\x00b"); err == nil {
+		t.Error("WriteLibraryConfigString accepted a NUL byte")
+	}
+	if _, err := MACToNumber("00:11\x00"); err == nil {
+		t.Error("MACToNumber accepted a NUL byte")
 	}
 }

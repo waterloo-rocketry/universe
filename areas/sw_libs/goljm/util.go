@@ -32,6 +32,11 @@ func WriteLibraryConfigString(parameter, value string) error {
 	if err := checkNoNUL(parameter, value); err != nil {
 		return err
 	}
+	// LJM reads value into a buffer of LJM_MAX_NAME_SIZE, the NUL included, and reports no error
+	// for a longer one.
+	if len(value) >= cabi.MaxNameSize {
+		return fmt.Errorf("goljm: config value of %d bytes must be at most %d bytes", len(value), cabi.MaxNameSize-1)
+	}
 	if err := Load(); err != nil {
 		return err
 	}

@@ -18,3 +18,8 @@ var Names = map[string][]string{
 func open(name string) (uintptr, error) {
 	return purego.Dlopen(name, purego.RTLD_NOW|purego.RTLD_GLOBAL)
 }
+
+// Symbol returns the address of the function name in an opened library.
+func Symbol(library uintptr, name string) (uintptr, error) {
+	return purego.Dlsym(library, name)
+}

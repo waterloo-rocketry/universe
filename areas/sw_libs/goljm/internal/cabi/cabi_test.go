@@ -32,3 +32,20 @@ func TestString(t *testing.T) {
 		})
 	}
 }
+
+func TestIPv4(t *testing.T) {
+	tests := []struct {
+		number uint32
+		want   string
+	}{
+		{0xC0A80102, "192.168.1.2"},
+		{0x0A000005, "10.0.0.5"},
+		{0xFFFFFFFF, "255.255.255.255"},
+		{0, "invalid IP"}, // 0 means no address
+	}
+	for _, test := range tests {
+		if got := cabi.IPv4(test.number).String(); got != test.want {
+			t.Errorf("IPv4(%#x) = %s, want %s", test.number, got, test.want)
+		}
+	}
+}

@@ -16,20 +16,16 @@ const closedHandle = -1
 // Device is an open connection to a LabJack device. Get one from [Open] or [OpenS].
 // The zero Device is not a valid connection.
 //
-// A Device is safe for concurrent use, except for [Device.Close].
+// A Device is safe for concurrent use, except for [Device.Close] and the stream methods.
 // See Concurrency in the package documentation.
 type Device struct {
 	handle int32
 
-	// streamMutex is a guard against misuse from several goroutines: it keeps StartStream
-	// from replacing the stream while ReadStream has LJM fill a buffer sized for the old one.
+	// streamMutex stops StartStream from resizing the stream during a read (buffer overrun).
 	// StopStream and Close don't take it, so they never wait for a read.
 	streamMutex sync.Mutex
-	// streamValuesPerRead is the values in one ReadStream: ScansPerRead times the scan-list length
-	// that the last successful StartStream gave LJM. LJM sizes every eStreamRead from those values,
-	// including reads of the data it keeps after StopStream, so StopStream leaves this unchanged.
-	// It is 0 before any stream, and after a failed StartStream, a StreamBurst or Close,
-	// because LJM's buffer may then have another size or none.
+	// streamValuesPerRead is the buffer size that eStreamRead needs. StopStream keeps it,
+	// because LJM's data stays readable. 0 means that the size is unknown.
 	streamValuesPerRead atomic.Int64
 }
 
@@ -108,6 +104,9 @@ func (d *Device) Info() (HandleInfo, error) {
 //
 // Close is not safe to call while another call uses d. LJM can give the same handle
 // number to a later Open.
+//
+// Close does not stop a stream. Call [Device.StopStream] first, or the device can
+// reject the next stream with STREAM_IS_ACTIVE.
 func (d *Device) Close() error {
 	err := check(ljmClose(d.handle))
 	if failed(err) {
@@ -122,6 +121,7 @@ func (d *Device) Close() error {
 
 // CloseAll closes all devices that this process opened (LJM_CloseAll).
 // Their later calls return [ErrDeviceNotOpen], even if CloseAll returns an error.
+// Like [Device.Close], it does not stop streams.
 //
 // CloseAll is not safe to call while another call uses a Device, or while [Open] or [OpenS] runs.
 func CloseAll() error {

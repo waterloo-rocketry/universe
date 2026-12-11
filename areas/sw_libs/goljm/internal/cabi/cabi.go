@@ -25,6 +25,12 @@ const MaxStringLength = 49
 // read needs. LJM declares it apart from MaxStringLength, so don't derive one from the other.
 const StringAllocationSize = 50
 
+// DefaultFeedbackSize is LJM_DEFAULT_FEEDBACK_ALLOCATION_SIZE.
+const DefaultFeedbackSize = 62
+
+// WriteDirection is LJM_WRITE, which marks a frame as a write in LJM_eAddresses.
+const WriteDirection = 1
+
 // String returns the text before the first NUL in buffer, or all of buffer if it has no NUL.
 func String(buffer []byte) string {
 	if end := bytes.IndexByte(buffer, 0); end >= 0 {

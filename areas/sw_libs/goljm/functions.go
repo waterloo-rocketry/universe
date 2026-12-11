@@ -53,6 +53,12 @@ var (
 	ljmInitializeAperiodicStreamOut func(handle, streamOutIndex, targetAddress int32, scanRate float64) int32
 	ljmWriteAperiodicStreamOut      func(handle, streamOutIndex, numValues int32, values *float64, ljmBufferStatus *int32) int32
 	ljmPeriodicStreamOut            func(handle, streamOutIndex, targetAddress int32, scanRate float64, numValues int32, values *float64) int32
+
+	ljmWriteRaw        func(handle int32, data *byte, numBytes int32) int32
+	ljmReadRaw         func(handle int32, data *byte, numBytes int32) int32
+	ljmAddressesToMBFB func(maxBytesPerMBFB int32, addresses, dataTypes, writes, numValues *int32, values *float64, numFrames *int32, command *byte) int32
+	ljmMBFBComm        func(handle int32, unitID byte, feedback *byte, errorAddress *int32) int32
+	ljmUpdateValues    func(response *byte, dataTypes, writes, numValues *int32, numFrames int32, values *float64) int32
 )
 
 var functions = []struct {
@@ -101,4 +107,9 @@ var functions = []struct {
 	{&ljmInitializeAperiodicStreamOut, "LJM_InitializeAperiodicStreamOut"},
 	{&ljmWriteAperiodicStreamOut, "LJM_WriteAperiodicStreamOut"},
 	{&ljmPeriodicStreamOut, "LJM_PeriodicStreamOut"},
+	{&ljmWriteRaw, "LJM_WriteRaw"},
+	{&ljmReadRaw, "LJM_ReadRaw"},
+	{&ljmAddressesToMBFB, "LJM_AddressesToMBFB"},
+	{&ljmMBFBComm, "LJM_MBFBComm"},
+	{&ljmUpdateValues, "LJM_UpdateValues"},
 }

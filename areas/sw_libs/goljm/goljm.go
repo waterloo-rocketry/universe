@@ -20,6 +20,8 @@
 //   - Streams: call [Device.StartStream], [Device.ReadStream], [Device.StopStream] and
 //     [Device.StreamBurst] from one goroutine. The stream-out methods are safe to call
 //     from another goroutine while ReadStream waits.
+//   - [Device.WriteRaw] and [Device.ReadRaw]: no other call can use the Device between
+//     a write and the read of its response. That call could receive the response.
 //
 // The generate command reads the copy of LJM's header in internal/ljmheader.
 //

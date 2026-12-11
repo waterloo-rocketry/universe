@@ -58,6 +58,9 @@ func TestConstantsMatchHeader(t *testing.T) {
 			"LJM_DUMMY_VALUE":   goljm.DummyValue,
 			"LJM_SCAN_NOT_READ": goljm.ScanNotRead,
 		}},
+		{"raw Modbus", "", map[string]any{
+			"LJM_DEFAULT_UNIT_ID": goljm.DefaultUnitID,
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

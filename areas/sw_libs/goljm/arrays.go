@@ -10,9 +10,11 @@ import (
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
 )
 
-// ReadNameArray reads count values from one register, such as a buffer register
-// (LJM_eReadNameArray). count must be 1 or more. LJM splits a large array into
-// several packets. One call cannot use both buffer and non-buffer registers.
+// ReadNameArray reads count consecutive values, starting at the register name,
+// such as a buffer register (LJM_eReadNameArray). Each value has the register's data type,
+// so a 32-bit type moves two Modbus addresses on from one value to the next.
+// count must be 1 or more. LJM splits a large array into several packets.
+// One call cannot use both buffer and non-buffer registers.
 func (d *Device) ReadNameArray(name string, count int) ([]float64, error) {
 	if err := checkNoNUL(name); err != nil {
 		return nil, err
@@ -41,8 +43,8 @@ func (d *Device) ReadAddressArray(address int, dataType DataType, count int) ([]
 	return returnUnlessFailed(values, checkFrames(code, errorAddress))
 }
 
-// WriteNameArray writes values, in order, to one register (LJM_eWriteNameArray).
-// values must not be empty. See [Device.ReadNameArray] for limits.
+// WriteNameArray writes values, in order, to consecutive registers starting at the register name
+// (LJM_eWriteNameArray). values must not be empty. See [Device.ReadNameArray] for the layout and limits.
 func (d *Device) WriteNameArray(name string, values []float64) error {
 	if err := checkNoNUL(name); err != nil {
 		return err
@@ -67,8 +69,9 @@ func (d *Device) WriteAddressArray(address int, dataType DataType, values []floa
 	return checkFrames(ljmEWriteAddressArray(d.handle, cAddress, int32(dataType), int32(len(values)), &values[0], &errorAddress), errorAddress)
 }
 
-// ReadNameByteArray reads count bytes from one register, without byte-order conversion
-// (LJM_eReadNameByteArray). count must be 1 or more.
+// ReadNameByteArray reads count bytes from consecutive registers starting at the register name,
+// without byte-order conversion (LJM_eReadNameByteArray). Each register holds two bytes.
+// count must be 1 or more.
 func (d *Device) ReadNameByteArray(name string, count int) ([]byte, error) {
 	if err := checkNoNUL(name); err != nil {
 		return nil, err
@@ -97,8 +100,9 @@ func (d *Device) ReadAddressByteArray(address, count int) ([]byte, error) {
 	return returnUnlessFailed(buffer[:count:count], checkFrames(code, errorAddress))
 }
 
-// WriteNameByteArray writes data to one register, without byte-order conversion
-// (LJM_eWriteNameByteArray). data must not be empty. LJM adds a 0x00 byte to an odd length.
+// WriteNameByteArray writes data to consecutive registers starting at the register name,
+// without byte-order conversion (LJM_eWriteNameByteArray). Each register holds two bytes.
+// data must not be empty. LJM adds a 0x00 byte to an odd length.
 func (d *Device) WriteNameByteArray(name string, data []byte) error {
 	if err := checkNoNUL(name); err != nil {
 		return err

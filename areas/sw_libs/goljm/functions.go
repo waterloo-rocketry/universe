@@ -18,6 +18,14 @@ var (
 	ljmGetSpecificIPsInfo func(infoHandle *int32, info **byte) int32
 	ljmGetDeepSearchInfo  func(infoHandle *int32, info **byte) int32
 	ljmCleanInfo          func(infoHandle int32) int32
+
+	ljmEReadAddress     func(handle, address, dataType int32, value *float64) int32
+	ljmEWriteAddress    func(handle, address, dataType int32, value float64) int32
+	ljmEReadName        func(handle int32, name string, value *float64) int32
+	ljmEWriteName       func(handle int32, name string, value float64) int32
+	ljmNameToAddress    func(name string, address, dataType *int32) int32
+	ljmAddressToType    func(address int32, dataType *int32) int32
+	ljmAddressesToTypes func(numAddresses int32, addresses, dataTypes *int32) int32
 )
 
 var functions = []struct {
@@ -36,4 +44,11 @@ var functions = []struct {
 	{&ljmGetSpecificIPsInfo, "LJM_GetSpecificIPsInfo"},
 	{&ljmGetDeepSearchInfo, "LJM_GetDeepSearchInfo"},
 	{&ljmCleanInfo, "LJM_CleanInfo"},
+	{&ljmEReadAddress, "LJM_eReadAddress"},
+	{&ljmEWriteAddress, "LJM_eWriteAddress"},
+	{&ljmEReadName, "LJM_eReadName"},
+	{&ljmEWriteName, "LJM_eWriteName"},
+	{&ljmNameToAddress, "LJM_NameToAddress"},
+	{&ljmAddressToType, "LJM_AddressToType"},
+	{&ljmAddressesToTypes, "LJM_AddressesToTypes"},
 }

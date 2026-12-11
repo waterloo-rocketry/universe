@@ -7,8 +7,6 @@ import (
 	"math"
 )
 
-// Stream-out methods don't take streamMutex, so they can run during ReadStream.
-
 // InitializeAperiodicStreamOut configures stream-out number index to write to targetAddress
 // (LJM_InitializeAperiodicStreamOut). T-series devices have at most 4 stream-outs.
 // Supply the values with [Device.WriteAperiodicStreamOut]. Then call [Device.StartStream]

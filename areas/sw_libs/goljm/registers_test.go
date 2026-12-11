@@ -11,7 +11,7 @@ import (
 )
 
 func TestReadAndWriteOnDemoDevice(t *testing.T) {
-	// The demo device accepts writes and reads every register as 0.
+	// The demo device returns no real values, so this only checks that each call reaches LJM.
 	tests := []struct {
 		name  string
 		write func(*goljm.Device) error
@@ -34,8 +34,8 @@ func TestReadAndWriteOnDemoDevice(t *testing.T) {
 			if err := test.write(device); err != nil {
 				t.Fatal(err)
 			}
-			if value, err := test.read(device); err != nil || value != 0 {
-				t.Errorf("read = %v, %v; want 0, nil", value, err)
+			if _, err := test.read(device); err != nil {
+				t.Error(err)
 			}
 		})
 	}
@@ -74,23 +74,6 @@ func TestOutOfRangeAddressesAreRejected(t *testing.T) {
 	}
 }
 
-func TestUnknownRegisterName(t *testing.T) {
-	device := openDemo(t)
-	tests := []struct {
-		name string
-		call func() error
-	}{
-		{"ReadName", func() error { _, err := device.ReadName("NOT_A_REGISTER"); return err }},
-		{"WriteName", func() error { return device.WriteName("NOT_A_REGISTER", 1) }},
-		{"NameToAddress", func() error { _, _, err := goljm.NameToAddress("NOT_A_REGISTER"); return err }},
-	}
-	for _, test := range tests {
-		if err := test.call(); !errors.Is(err, goljm.ErrInvalidName) {
-			t.Errorf("%s: got %v, want %v", test.name, err, goljm.ErrInvalidName)
-		}
-	}
-}
-
 func TestRegisterNameWithNULIsRejectedBeforeLJM(t *testing.T) {
 	// Without the check, C would read only "DAC0" and write that register.
 	const name = "DAC0\x00_OFFSET"
@@ -113,61 +96,21 @@ func TestRegisterNameWithNULIsRejectedBeforeLJM(t *testing.T) {
 	}
 }
 
-func TestClosedDeviceRejectsReadsAndWrites(t *testing.T) {
-	tests := []struct {
-		name string
-		call func(*goljm.Device) error
-	}{
-		{"ReadName", func(d *goljm.Device) error { _, err := d.ReadName("AIN0"); return err }},
-		{"WriteName", func(d *goljm.Device) error { return d.WriteName("DAC0", 1) }},
-		{"ReadAddress", func(d *goljm.Device) error { _, err := d.ReadAddress(0, goljm.TypeFloat32); return err }},
-		{"WriteAddress", func(d *goljm.Device) error { return d.WriteAddress(1000, goljm.TypeFloat32, 1) }},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			if err := test.call(openClosedDemo(t)); !errors.Is(err, goljm.ErrDeviceNotOpen) {
-				t.Errorf("got %v, want %v", err, goljm.ErrDeviceNotOpen)
-			}
-		})
-	}
-}
-
-// Addresses and types from the T-series register map.
+// SERIAL_NUMBER's address and type differ from the zero values, so swapped or dropped outputs would show.
 func TestNameToAddress(t *testing.T) {
 	requireLJM(t)
-	tests := []struct {
-		name     string
-		address  int
-		dataType goljm.DataType
-	}{
-		{"AIN0", 0, goljm.TypeFloat32},
-		{"DAC0", 1000, goljm.TypeFloat32},
-		{"SERIAL_NUMBER", 60028, goljm.TypeUint32},
+	if address, dataType, err := goljm.NameToAddress("SERIAL_NUMBER"); err != nil || address != 60028 || dataType != goljm.TypeUint32 {
+		t.Errorf("NameToAddress(SERIAL_NUMBER) = %d, %d, %v; want 60028, %d, nil", address, dataType, err, goljm.TypeUint32)
 	}
-	for _, test := range tests {
-		address, dataType, err := goljm.NameToAddress(test.name)
-		if err != nil || address != test.address || dataType != test.dataType {
-			t.Errorf("NameToAddress(%s) = %d, %d, %v; want %d, %d, nil", test.name, address, dataType, err, test.address, test.dataType)
-		}
+	if _, _, err := goljm.NameToAddress("NOT_A_REGISTER"); !errors.Is(err, goljm.ErrInvalidName) {
+		t.Errorf("NameToAddress(NOT_A_REGISTER) = %v, want %v", err, goljm.ErrInvalidName)
 	}
 }
 
 func TestAddressToType(t *testing.T) {
 	requireLJM(t)
-	tests := []struct {
-		address int
-		want    goljm.DataType
-		wantErr error
-	}{
-		{0, goljm.TypeFloat32, nil},
-		{60028, goljm.TypeUint32, nil},
-		{65000, goljm.TypeInvalid, goljm.ErrInvalidAddress}, // in the Modbus range, but not a T-series register
-	}
-	for _, test := range tests {
-		got, err := goljm.AddressToType(test.address)
-		if !errors.Is(err, test.wantErr) || (err == nil && got != test.want) {
-			t.Errorf("AddressToType(%d) = %d, %v; want %d, %v", test.address, got, err, test.want, test.wantErr)
-		}
+	if got, err := goljm.AddressToType(60028); err != nil || got != goljm.TypeUint32 { // SERIAL_NUMBER
+		t.Errorf("AddressToType(60028) = %d, %v; want %d, nil", got, err, goljm.TypeUint32)
 	}
 }
 

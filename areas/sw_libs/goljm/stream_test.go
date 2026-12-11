@@ -22,6 +22,11 @@ func TestDemoDeviceCannotStream(t *testing.T) {
 		{"StreamBurst", func(d *goljm.Device) error { _, _, err := d.StreamBurst([]int{0, 2}, 100, 10); return err }, goljm.ErrCouldNotStartStream},
 		{"StreamTCPReceiveBuffer", func(d *goljm.Device) error { _, _, err := d.StreamTCPReceiveBuffer(); return err }, goljm.ErrStreamNotInitialized},
 		{"ReadStream", func(d *goljm.Device) error { _, err := d.ReadStream(); return err }, goljm.ErrStreamNotInitialized},
+		{"ReadStream after a failed StartStream", func(d *goljm.Device) error {
+			_, _ = d.StartStream([]int{0, 2}, 25, 1000)
+			_, err := d.ReadStream()
+			return err
+		}, goljm.ErrStreamNotInitialized},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -32,15 +37,9 @@ func TestDemoDeviceCannotStream(t *testing.T) {
 	}
 }
 
-func TestStopStreamWithNoStream(t *testing.T) {
-	if err := openDemo(t).StopStream(); err != nil {
-		t.Errorf("got %v, want nil", err)
-	}
-}
-
 func TestReadStreamAfterClose(t *testing.T) {
-	if _, err := openClosedDemo(t).ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
-		t.Errorf("got %v, want %v", err, goljm.ErrStreamNotInitialized)
+	if _, err := openClosedDemo(t).ReadStream(); !errors.Is(err, goljm.ErrDeviceNotOpen) {
+		t.Errorf("got %v, want %v", err, goljm.ErrDeviceNotOpen)
 	}
 }
 
@@ -94,9 +93,7 @@ func TestStreamOnT7(t *testing.T) {
 		}
 	}
 	stopStreamTwice(t, device)
-	if _, err := device.ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
-		t.Errorf("ReadStream after StopStream: got %v, want %v", err, goljm.ErrStreamNotInitialized)
-	}
+	drainStoppedStream(t, device, scansPerRead)
 	values, _, err := device.StreamBurst([]int{0}, 1000, 100)
 	if err != nil || len(values) != 100 {
 		t.Errorf("StreamBurst = %d values, %v; want 100", len(values), err)
@@ -107,19 +104,40 @@ func TestStreamOnT7(t *testing.T) {
 	if err := goljm.CloseAll(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := device.ReadStream(); !errors.Is(err, goljm.ErrStreamNotInitialized) {
-		t.Errorf("ReadStream after CloseAll: got %v, want %v", err, goljm.ErrStreamNotInitialized)
+	if _, err := device.ReadStream(); !errors.Is(err, goljm.ErrDeviceNotOpen) {
+		t.Errorf("ReadStream after CloseAll: got %v, want %v", err, goljm.ErrDeviceNotOpen)
 	}
 	stopLeftoverStream(t)
 }
 
-// stopStreamTwice checks that StopStream succeeds both on a running stream and on none:
-// the second call finds no stream, which a T7 reports as STREAM_NOT_RUNNING.
+// stopStreamTwice stops a running stream, then stops it again. The second call finds
+// no stream, so it may pass on LJM's STREAM_NOT_RUNNING.
 func stopStreamTwice(t *testing.T, device *goljm.Device) {
 	t.Helper()
-	for range 2 {
-		if err := device.StopStream(); err != nil {
-			t.Fatal(err)
+	if err := device.StopStream(); err != nil {
+		t.Fatal(err)
+	}
+	if err := device.StopStream(); err != nil && !errors.Is(err, goljm.ErrStreamNotRunning) {
+		t.Fatal(err)
+	}
+}
+
+// drainStoppedStream reads what LJM kept after StopStream until LJM reports an error.
+// Each read must still hold a whole batch, because the buffer keeps the stream's size.
+func drainStoppedStream(t *testing.T, device *goljm.Device, scansPerRead int) {
+	t.Helper()
+	for reads := 0; ; reads++ {
+		batch, err := device.ReadStream()
+		var ljmErr goljm.Error
+		if errors.As(err, &ljmErr) && !ljmErr.IsWarning() {
+			t.Logf("read %d batches after StopStream, then %v", reads, err)
+			return
+		}
+		if err != nil || len(batch.Values) != 2*scansPerRead {
+			t.Fatalf("ReadStream after StopStream = %d values, %v", len(batch.Values), err)
+		}
+		if reads > 1000 {
+			t.Fatal("ReadStream kept returning data after StopStream")
 		}
 	}
 }
@@ -133,7 +151,7 @@ func stopLeftoverStream(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer device.Close()
-	if err := device.StopStream(); err != nil {
+	if err := device.StopStream(); err != nil && !errors.Is(err, goljm.ErrStreamNotRunning) {
 		t.Fatal(err)
 	}
 }

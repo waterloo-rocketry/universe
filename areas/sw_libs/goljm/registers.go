@@ -8,7 +8,7 @@ import (
 	"math"
 )
 
-// ReadName reads one register by name, such as "AIN0".
+// ReadName reads one register by name, such as "AIN0" (LJM_eReadName).
 func (d *Device) ReadName(name string) (float64, error) {
 	if err := checkNoNUL(name); err != nil {
 		return 0, err
@@ -18,7 +18,7 @@ func (d *Device) ReadName(name string) (float64, error) {
 	return value, err
 }
 
-// WriteName writes one register by name.
+// WriteName writes one register by name (LJM_eWriteName).
 func (d *Device) WriteName(name string, value float64) error {
 	if err := checkNoNUL(name); err != nil {
 		return err
@@ -26,7 +26,9 @@ func (d *Device) WriteName(name string, value float64) error {
 	return check(ljmEWriteName(d.handle, name, value))
 }
 
-// ReadAddress reads one register by Modbus address.
+// ReadAddress reads one register by Modbus address (LJM_eReadAddress).
+// An address outside 0 to 65535 returns [ErrInvalidAddress].
+// The other methods that take addresses do the same.
 func (d *Device) ReadAddress(address int, dataType DataType) (float64, error) {
 	cAddress, err := toCAddress(address)
 	if err != nil {
@@ -37,7 +39,7 @@ func (d *Device) ReadAddress(address int, dataType DataType) (float64, error) {
 	return value, err
 }
 
-// WriteAddress writes one register by Modbus address.
+// WriteAddress writes one register by Modbus address (LJM_eWriteAddress).
 func (d *Device) WriteAddress(address int, dataType DataType, value float64) error {
 	cAddress, err := toCAddress(address)
 	if err != nil {
@@ -46,7 +48,8 @@ func (d *Device) WriteAddress(address int, dataType DataType, value float64) err
 	return check(ljmEWriteAddress(d.handle, cAddress, int32(dataType), value))
 }
 
-// NameToAddress looks up a register name in LJM's constants. It doesn't talk to a device.
+// NameToAddress returns the address and type of a register name or alternate name
+// (LJM_NameToAddress). It does not communicate with a device.
 func NameToAddress(name string) (address int, dataType DataType, err error) {
 	if err = checkNoNUL(name); err != nil {
 		return 0, 0, err
@@ -62,7 +65,7 @@ func NameToAddress(name string) (address int, dataType DataType, err error) {
 	return int(cAddress), DataType(cType), err
 }
 
-// AddressToType looks up the data type of a Modbus address.
+// AddressToType returns the data type of a Modbus address (LJM_AddressToType).
 func AddressToType(address int) (DataType, error) {
 	cAddress, err := toCAddress(address)
 	if err != nil {
@@ -79,8 +82,9 @@ func AddressToType(address int) (DataType, error) {
 	return DataType(dataType), err
 }
 
-// AddressesToTypes looks up the data type of each address. If any address is unknown,
-// it returns ErrInvalidAddress along with the types, where each unknown address has TypeInvalid.
+// AddressesToTypes returns the data type of each address (LJM_AddressesToTypes).
+// It needs at least one address. An unknown address gets [TypeInvalid], and
+// AddressesToTypes returns all the types with [ErrInvalidAddress].
 func AddressesToTypes(addresses []int) ([]DataType, error) {
 	if len(addresses) == 0 {
 		return nil, errors.New("goljm: AddressesToTypes needs at least one address")
@@ -101,8 +105,7 @@ func AddressesToTypes(addresses []int) ([]DataType, error) {
 	return types, err
 }
 
-// toCAddress converts a Modbus address for LJM. It rejects addresses outside Modbus's
-// 16-bit range, which would otherwise wrap to a valid register when converted to a C int.
+// toCAddress rejects non-Modbus addresses, which could wrap to a valid one in a C int.
 func toCAddress(address int) (int32, error) {
 	if address < 0 || address > math.MaxUint16 {
 		return 0, fmt.Errorf("goljm: address %d is outside 0 to 65535: %w", address, ErrInvalidAddress)

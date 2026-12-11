@@ -78,7 +78,7 @@ func TestNamesToAddresses(t *testing.T) {
 func TestMixedFramesReturnReadsInFrameOrder(t *testing.T) {
 	device := openDemo(t)
 	results, err := device.Names([]goljm.NameFrame{
-		{Name: "DAC0", Write: true, Values: []float64{1.5}},
+		{Name: "DAC0", Write: true, Values: []float64{1.5}, Count: 1},
 		{Name: "AIN0", Count: 3},
 		{Name: "SERIAL_NUMBER", Count: 1},
 	})
@@ -130,6 +130,14 @@ func TestFrameArgumentsAreValidatedBeforeLJM(t *testing.T) {
 		}},
 		{"write of no values", func(d *goljm.Device) error {
 			_, err := d.Addresses([]goljm.Frame{{Register: float32At(1000), Write: true}})
+			return err
+		}},
+		{"write with a Count that differs from its Values", func(d *goljm.Device) error {
+			_, err := d.Addresses([]goljm.Frame{{Register: float32At(1000), Write: true, Values: []float64{1}, Count: 2}})
+			return err
+		}},
+		{"read with Values", func(d *goljm.Device) error {
+			_, err := d.Addresses([]goljm.Frame{{Register: float32At(0), Values: []float64{1}, Count: 1}})
 			return err
 		}},
 		{"count past C int", func(d *goljm.Device) error {

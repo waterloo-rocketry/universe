@@ -75,18 +75,17 @@ func TestNamesToAddresses(t *testing.T) {
 	}
 }
 
-func TestMixedFramesReturnReadsInFrameOrder(t *testing.T) {
+// The demo device returns 0 for every register, so TestFramesFillReadValuesInPlace uses a fake LJM
+// to check the values. This only checks that real LJM takes the frames.
+func TestMixedFramesRunOnDemoDevice(t *testing.T) {
 	device := openDemo(t)
-	results, err := device.Names([]goljm.NameFrame{
-		{Name: "DAC0", Write: true, Values: []float64{1.5}, Count: 1},
-		{Name: "AIN0", Count: 3},
-		{Name: "SERIAL_NUMBER", Count: 1},
+	err := device.Names([]goljm.NameFrame{
+		{Name: "DAC0", Write: true, Values: []float64{1.5}},
+		{Name: "AIN0", Values: make([]float64, 3)},
+		{Name: "SERIAL_NUMBER", Values: make([]float64, 1)},
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(results) != 3 || results[0] != nil || len(results[1]) != 3 || len(results[2]) != 1 {
-		t.Errorf("got %v, want nil for the write, then 3 values and 1 value", results)
 	}
 }
 
@@ -99,8 +98,7 @@ func TestUnknownNameIsReportedBeforeAnyIO(t *testing.T) {
 		{"ReadNames", func() error { _, err := device.ReadNames([]string{"AIN0", "NOT_A_REGISTER"}); return err }},
 		{"WriteNames", func() error { return device.WriteNames([]string{"DAC0", "NOT_A_REGISTER"}, []float64{1, 2}) }},
 		{"Names", func() error {
-			_, err := device.Names([]goljm.NameFrame{{Name: "NOT_A_REGISTER", Count: 1}})
-			return err
+			return device.Names([]goljm.NameFrame{{Name: "NOT_A_REGISTER", Values: make([]float64, 1)}})
 		}},
 		{"NamesToAddresses", func() error { _, err := goljm.NamesToAddresses([]string{"NOT_A_REGISTER"}); return err }},
 	}
@@ -125,27 +123,13 @@ func TestFrameArgumentsAreValidatedBeforeLJM(t *testing.T) {
 			return d.WriteAddresses([]goljm.Register{float32At(1 << 32)}, []float64{1})
 		}},
 		{"read of zero values", func(d *goljm.Device) error {
-			_, err := d.Addresses([]goljm.Frame{{Register: float32At(0)}})
-			return err
+			return d.Addresses([]goljm.Frame{{Register: float32At(0)}})
 		}},
 		{"write of no values", func(d *goljm.Device) error {
-			_, err := d.Addresses([]goljm.Frame{{Register: float32At(1000), Write: true}})
-			return err
+			return d.Addresses([]goljm.Frame{{Register: float32At(1000), Write: true}})
 		}},
-		{"write with a Count that differs from its Values", func(d *goljm.Device) error {
-			_, err := d.Addresses([]goljm.Frame{{Register: float32At(1000), Write: true, Values: []float64{1}, Count: 2}})
-			return err
-		}},
-		{"read with Values", func(d *goljm.Device) error {
-			_, err := d.Addresses([]goljm.Frame{{Register: float32At(0), Values: []float64{1}, Count: 1}})
-			return err
-		}},
-		{"count past C int", func(d *goljm.Device) error {
-			_, err := d.Addresses([]goljm.Frame{{Register: float32At(0), Count: 1 << 31}})
-			return err
-		}},
-		{"no frames", func(d *goljm.Device) error { _, err := d.Addresses(nil); return err }},
-		{"no name frames", func(d *goljm.Device) error { _, err := d.Names(nil); return err }},
+		{"no frames", func(d *goljm.Device) error { return d.Addresses(nil) }},
+		{"no name frames", func(d *goljm.Device) error { return d.Names(nil) }},
 		{"no names", func(d *goljm.Device) error { _, err := d.ReadNames(nil); return err }},
 		{"fewer values by name", func(d *goljm.Device) error { return d.WriteNames([]string{"DAC0"}, nil) }},
 		{"read of no registers", func(d *goljm.Device) error { _, err := d.ReadAddresses(nil); return err }},

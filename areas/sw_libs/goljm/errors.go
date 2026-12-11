@@ -39,8 +39,8 @@ func ErrorToString(code Error) (string, error) {
 	return cabi.String(buffer), nil
 }
 
-// FrameError is an Error from a call that reads or writes several registers.
-// Address is the register the device reported as the cause.
+// FrameError is an [Error] with the register address that the device reported as the cause.
+// Calls that read or write arrays or several registers can return it.
 type FrameError struct {
 	Err     Error
 	Address int

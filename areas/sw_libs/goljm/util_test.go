@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/netip"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -248,6 +249,16 @@ func TestTCVoltsToTemp(t *testing.T) {
 	const coldJunctionK = 298.15
 	if got, err := goljm.TCVoltsToTemp(goljm.ThermocoupleK, 0, coldJunctionK); err != nil || math.Abs(got-coldJunctionK) > 0.05 {
 		t.Errorf("TCVoltsToTemp(K, 0, %v) = %v, %v; want %v", coldJunctionK, got, err, coldJunctionK)
+	}
+}
+
+// LJM takes a config value longer than its buffer without complaint, so goljm has to check.
+func TestWriteLibraryConfigStringRejectsAnOverlongValue(t *testing.T) {
+	value := strings.Repeat("a", 256)
+	err := goljm.WriteLibraryConfigString("LJM_AUTO_IPS_FILE", value)
+	var ljmErr goljm.Error
+	if err == nil || errors.As(err, &ljmErr) {
+		t.Errorf("WriteLibraryConfigString of %d bytes = %v, want a validation error", len(value), err)
 	}
 }
 

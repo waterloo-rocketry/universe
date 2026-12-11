@@ -32,18 +32,25 @@ type NameFrame struct {
 	Count  int
 }
 
-// NamesToAddresses looks up each register name with NameToAddress.
-// It stops at the first unknown name, returning an error that matches ErrInvalidName.
+// NamesToAddresses looks up each register name, like LJM_NamesToAddresses.
+// As in LJM, an unknown name doesn't stop the lookup: its Register has Address -1 and
+// Type TypeInvalid (both LJM_INVALID_NAME_ADDRESS), and the error is ErrInvalidName.
 func NamesToAddresses(names []string) ([]Register, error) {
 	registers := make([]Register, len(names))
+	var lookupErr error
 	for i, name := range names {
 		address, dataType, err := NameToAddress(name)
-		if err != nil {
-			return nil, fmt.Errorf("goljm: register %q: %w", name, err)
+		if errors.Is(err, ErrInvalidName) {
+			registers[i] = Register{Address: int(TypeInvalid), Type: TypeInvalid}
+			lookupErr = ErrInvalidName
+			continue
+		}
+		if failed(err) {
+			return nil, err
 		}
 		registers[i] = Register{Address: address, Type: dataType}
 	}
-	return registers, nil
+	return registers, lookupErr
 }
 
 // ReadAddresses reads one value from each register, in one request where LJM can.

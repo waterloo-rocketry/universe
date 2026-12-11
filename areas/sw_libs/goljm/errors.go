@@ -39,6 +39,36 @@ func ErrorToString(code Error) (string, error) {
 	return cabi.String(buffer), nil
 }
 
+// FrameError is an [Error] with the register address that the device reported as the cause.
+// Calls that read or write arrays or several registers can return it.
+type FrameError struct {
+	Err     Error
+	Address int
+}
+
+func (e *FrameError) Error() string {
+	return fmt.Sprintf("%v (register address %d)", e.Err, e.Address)
+}
+
+// Unwrap lets errors.Is and errors.As match Err.
+func (e *FrameError) Unwrap() error {
+	return e.Err
+}
+
+// noErrorAddress is the value LJM leaves in ErrorAddress when no register caused the error.
+const noErrorAddress = -1
+
+// checkFrames is check for calls that report an ErrorAddress.
+func checkFrames(code, errorAddress int32) error {
+	if code == 0 {
+		return nil
+	}
+	if errorAddress == noErrorAddress {
+		return Error(code)
+	}
+	return &FrameError{Err: Error(code), Address: int(errorAddress)}
+}
+
 // failed reports whether err is a real failure, not nil or an LJM warning.
 func failed(err error) bool {
 	var ljmError Error

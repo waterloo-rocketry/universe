@@ -144,10 +144,9 @@ func readInfo(get func(infoHandle *int32, info **byte) int32) (string, error) {
 	var info *byte // points to memory LJM owns until CleanInfo
 	err := check(get(&infoHandle, &info))
 	report := copyCString(info)
-	if info != nil {
-		if cleanErr := check(ljmCleanInfo(infoHandle)); err == nil {
-			err = cleanErr
-		}
+	// The handle owns the memory, not info, so clean it even when LJM left info nil.
+	if cleanErr := check(ljmCleanInfo(infoHandle)); err == nil {
+		err = cleanErr
 	}
 	return report, err
 }

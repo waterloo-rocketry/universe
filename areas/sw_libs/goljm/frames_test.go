@@ -4,6 +4,7 @@ package goljm_test
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -51,15 +52,26 @@ func TestReadAndWriteSeveralOnDemoDevice(t *testing.T) {
 
 func TestNamesToAddresses(t *testing.T) {
 	requireLJM(t)
-	registers, err := goljm.NamesToAddresses([]string{"DAC0", "DAC1", "SERIAL_NUMBER"})
-	if err != nil {
-		t.Fatal(err)
+	dac0 := goljm.Register{Address: 1000, Type: goljm.TypeFloat32}
+	serialNumber := goljm.Register{Address: 60028, Type: goljm.TypeUint32}
+	unknown := goljm.Register{Address: -1, Type: goljm.TypeInvalid}
+	tests := []struct {
+		name    string
+		names   []string
+		want    []goljm.Register
+		wantErr error
+	}{
+		{"known names", []string{"DAC0", "SERIAL_NUMBER"}, []goljm.Register{dac0, serialNumber}, nil},
+		// Like LJM_NamesToAddresses: the other names are still looked up.
+		{"an unknown name", []string{"DAC0", "NOT_A_REGISTER", "SERIAL_NUMBER"}, []goljm.Register{dac0, unknown, serialNumber}, goljm.ErrInvalidName},
 	}
-	want := []goljm.Register{{Address: 1000, Type: goljm.TypeFloat32}, {Address: 1002, Type: goljm.TypeFloat32}, {Address: 60028, Type: goljm.TypeUint32}}
-	for i := range want {
-		if registers[i] != want[i] {
-			t.Errorf("register %d = %+v, want %+v", i, registers[i], want[i])
-		}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			registers, err := goljm.NamesToAddresses(test.names)
+			if !errors.Is(err, test.wantErr) || !reflect.DeepEqual(registers, test.want) {
+				t.Errorf("got %+v, %v; want %+v, %v", registers, err, test.want, test.wantErr)
+			}
+		})
 	}
 }
 

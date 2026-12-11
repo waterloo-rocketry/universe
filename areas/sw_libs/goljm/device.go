@@ -16,8 +16,8 @@ const closedHandle = -1
 // Device is an open connection to a LabJack device. Get one from [Open] or [OpenS].
 // The zero Device is not a valid connection.
 //
-// A Device is safe for concurrent use, except for [Device.Close] and the stream methods.
-// See Concurrency in the package documentation.
+// A Device is safe for concurrent use, except for [Device.Close], the stream methods,
+// and [Device.WriteRaw] with [Device.ReadRaw]. See Concurrency in the package documentation.
 type Device struct {
 	handle int32
 

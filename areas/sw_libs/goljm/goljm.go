@@ -22,6 +22,10 @@
 //     from another goroutine while ReadStream waits.
 //   - [Device.WriteRaw] and [Device.ReadRaw]: no other call can use the Device between
 //     a write and the read of its response. That call could receive the response.
+//   - Library configs and register constants apply to the whole process. A change
+//     from one goroutine affects all Devices.
+//   - Interval ids apply to the whole process. Call [CleanInterval] only after all
+//     [WaitForNextInterval] calls on that id return.
 //
 // The generate command reads the copy of LJM's header in internal/ljmheader.
 //

@@ -3,7 +3,6 @@
 package goljm
 
 import (
-	"errors"
 	"fmt"
 	"math"
 )
@@ -35,15 +34,21 @@ func (d *Device) StartStream(scanList []int, scansPerRead int, scanRate float64)
 	code := ljmEStreamStart(d.handle, int32(scansPerRead), int32(len(addresses)), &addresses[0], &actualRate)
 	err = check(code)
 	if failed(err) {
+		// LJM may have cleared or resized its buffer, so don't read with the old size.
+		d.streamValuesPerRead.Store(0)
 		return 0, err
 	}
 	d.streamValuesPerRead.Store(int64(scansPerRead * len(addresses)))
 	return actualRate, err
 }
 
-// ReadStream waits for the next scansPerRead scans of the running stream and returns them.
+// ReadStream waits for the next scansPerRead scans of the stream and returns them.
 // A lost scan holds DummyValue in each of its values.
-// With no stream running, it returns ErrStreamNotInitialized.
+// After StopStream it still calls LJM, which may return the scans it collected before the stop;
+// only StartStream, StreamBurst and Close change or clear that buffer.
+// Before any StartStream, or after a failed one or a StreamBurst, it returns ErrStreamNotInitialized,
+// and after Close it returns ErrDeviceNotOpen: the codes LJM_eStreamRead returns in those cases.
+// goljm returns them without calling LJM, because it has no buffer size to give LJM.
 // If the device stops sending, it times out after a time LJM calculates from the scan rate,
 // unless LJM_STREAM_RECEIVE_TIMEOUT_MODE is set to manual with LJM_STREAM_RECEIVE_TIMEOUT_MS at 0.
 func (d *Device) ReadStream() (StreamBatch, error) {
@@ -51,6 +56,9 @@ func (d *Device) ReadStream() (StreamBatch, error) {
 	defer d.streamMutex.Unlock()
 	valuesPerRead := d.streamValuesPerRead.Load()
 	if valuesPerRead == 0 {
+		if d.handle == closedHandle {
+			return StreamBatch{}, ErrDeviceNotOpen
+		}
 		return StreamBatch{}, ErrStreamNotInitialized
 	}
 	values := make([]float64, valuesPerRead)
@@ -62,17 +70,13 @@ func (d *Device) ReadStream() (StreamBatch, error) {
 	return StreamBatch{Values: values, DeviceBacklog: int(deviceBacklog), LJMBacklog: int(ljmBacklog)}, err
 }
 
-// StopStream stops the device's stream. Data that LJM already collected is lost.
+// StopStream stops the device's stream, like LJM_eStreamStop. LJM keeps the data it already
+// collected, and ReadStream may still return it.
 // It always calls LJM, so it also stops a stream that a failed StopStream, another handle
-// or another program left running. A device with no stream counts as success.
-// The stream is released even if LJM returns an error, so a new StartStream can follow.
+// or another program left running. It returns LJM's error unchanged: a device with no stream
+// running may answer ErrStreamNotRunning.
 func (d *Device) StopStream() error {
-	d.streamValuesPerRead.Store(0)
-	err := check(ljmEStreamStop(d.handle))
-	if errors.Is(err, ErrStreamNotRunning) {
-		return nil
-	}
-	return err
+	return check(ljmEStreamStop(d.handle))
 }
 
 // StreamBurst streams numScans scans and stops, blocking for about numScans/scanRate seconds.
@@ -85,6 +89,8 @@ func (d *Device) StreamBurst(scanList []int, scanRate float64, numScans int) ([]
 	}
 	d.streamMutex.Lock()
 	defer d.streamMutex.Unlock()
+	// A burst starts and stops its own stream in LJM, which replaces any earlier stream buffer.
+	d.streamValuesPerRead.Store(0)
 	values := make([]float64, numScans*len(addresses))
 	actualRate := scanRate
 	err = check(ljmStreamBurst(d.handle, int32(len(addresses)), &addresses[0], &actualRate, uint32(numScans), &values[0]))

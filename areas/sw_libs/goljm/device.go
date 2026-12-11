@@ -25,7 +25,11 @@ type Device struct {
 	// from replacing the stream while ReadStream has LJM fill a buffer sized for the old one.
 	// StopStream and Close don't take it, so they never wait for a read.
 	streamMutex sync.Mutex
-	// streamValuesPerRead is the values in one ReadStream, or 0 with no stream running.
+	// streamValuesPerRead is the values in one ReadStream: ScansPerRead times the scan-list length
+	// that the last successful StartStream gave LJM. LJM sizes every eStreamRead from those values,
+	// including reads of the data it keeps after StopStream, so StopStream leaves this unchanged.
+	// It is 0 before any stream, and after a failed StartStream, a StreamBurst or Close,
+	// because LJM's buffer may then have another size or none.
 	streamValuesPerRead atomic.Int64
 }
 

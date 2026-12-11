@@ -15,25 +15,26 @@ type Register struct {
 }
 
 // Frame is one read or write in a call to [Device.Addresses].
-// It moves consecutive values, starting at Register. Each value has Register's data type,
-// so the Modbus address advances by that type's size from one value to the next.
+// It moves len(Values) consecutive values, starting at Register. Each value has Register's
+// data type, so the Modbus address advances by that type's size from one value to the next.
 //
-// To read, set Count and leave Values empty. To write, set Values; Count is then 0 or len(Values).
+// Like [io.Reader.Read], a read fills the caller's slice: the caller sets how many values
+// to read by the length of Values. A write sends Values.
 type Frame struct {
 	Register Register
-	// Write is true to write Values, and false to read Count values.
-	Write  bool
+	// Write is true to send Values, and false to fill Values with the values read.
+	Write bool
+	// Values must not be empty.
 	Values []float64
-	Count  int
 }
 
-// NameFrame is a [Frame] whose first register is given by name. See [Frame] for Count and Values.
+// NameFrame is a [Frame] whose first register is given by name.
 type NameFrame struct {
 	Name string
-	// Write is true to write Values, and false to read Count values.
-	Write  bool
+	// Write is true to send Values, and false to fill Values with the values read.
+	Write bool
+	// Values must not be empty.
 	Values []float64
-	Count  int
 }
 
 // NamesToAddresses returns the register for each name (LJM_NamesToAddresses).
@@ -117,12 +118,12 @@ func (d *Device) WriteNames(names []string, values []float64) error {
 }
 
 // Addresses does the reads and writes in frames (LJM_eAddresses).
-// It returns one slice per frame, in the order of frames. A read frame's slice holds its Count values.
-// A write frame's slice is nil: LJM reads nothing for a write.
+// It fills the Values of each read frame. If it returns an error other than a warning,
+// the Values of read frames are unchanged.
 // It needs at least one frame, and each frame needs at least one value.
-func (d *Device) Addresses(frames []Frame) ([][]float64, error) {
+func (d *Device) Addresses(frames []Frame) error {
 	if len(frames) == 0 {
-		return nil, errors.New("goljm: Addresses needs at least one frame")
+		return errors.New("goljm: Addresses needs at least one frame")
 	}
 	registers := make([]Register, len(frames))
 	for i, frame := range frames {
@@ -130,79 +131,59 @@ func (d *Device) Addresses(frames []Frame) ([][]float64, error) {
 	}
 	addresses, types, err := splitRegisters(registers)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	writes := make([]int32, len(frames))
 	counts := make([]int32, len(frames))
 	var values []float64
 	for i, frame := range frames {
-		count, err := frame.valueCount()
-		if err != nil {
-			return nil, fmt.Errorf("goljm: frame %d: %w", i, err)
+		if len(frame.Values) == 0 || len(frame.Values) > math.MaxInt32 {
+			return fmt.Errorf("goljm: frame %d: has %d values, want 1 to %d", i, len(frame.Values), math.MaxInt32)
 		}
-		counts[i] = int32(count)
+		counts[i] = int32(len(frame.Values))
 		if frame.Write {
 			writes[i] = 1 // LJM_WRITE
 			values = append(values, frame.Values...)
 		} else {
-			values = append(values, make([]float64, count)...)
+			values = append(values, make([]float64, len(frame.Values))...)
 		}
 	}
 	errorAddress := int32(noErrorAddress)
 	code := ljmEAddresses(d.handle, int32(len(frames)), &addresses[0], &types[0], &writes[0], &counts[0], &values[0], &errorAddress)
 	err = checkFrames(code, errorAddress)
 	if failed(err) {
-		return nil, err
+		return err
 	}
-	return splitReads(frames, values), err
+	copyReads(frames, values)
+	return err
 }
 
 // Names is [Device.Addresses] by name (LJM_eNames). If a name is unknown, it sends nothing.
-func (d *Device) Names(frames []NameFrame) ([][]float64, error) {
+func (d *Device) Names(frames []NameFrame) error {
 	if len(frames) == 0 {
-		return nil, errors.New("goljm: Names needs at least one frame")
+		return errors.New("goljm: Names needs at least one frame")
 	}
 	resolved := make([]Frame, len(frames))
 	for i, frame := range frames {
 		address, dataType, err := NameToAddress(frame.Name)
 		if err != nil {
-			return nil, fmt.Errorf("goljm: register %q: %w", frame.Name, err)
+			return fmt.Errorf("goljm: register %q: %w", frame.Name, err)
 		}
-		resolved[i] = Frame{Register: Register{Address: address, Type: dataType}, Write: frame.Write, Values: frame.Values, Count: frame.Count}
+		// Values shares its array with the caller's frame, so a read fills the caller's slice.
+		resolved[i] = Frame{Register: Register{Address: address, Type: dataType}, Write: frame.Write, Values: frame.Values}
 	}
 	return d.Addresses(resolved)
 }
 
-// valueCount is how many values the frame moves.
-// A read frame has no Values, and a write frame's Count is 0 or len(Values).
-func (f Frame) valueCount() (int, error) {
-	count := f.Count
-	if f.Write {
-		count = len(f.Values)
-		if f.Count != 0 && f.Count != count {
-			return 0, fmt.Errorf("has Count %d but %d Values, want Count 0 or %d", f.Count, count, count)
-		}
-	} else if len(f.Values) != 0 {
-		return 0, fmt.Errorf("reads, so it needs no Values, but has %d", len(f.Values))
-	}
-	if count <= 0 || count > math.MaxInt32 {
-		return 0, fmt.Errorf("moves %d values, want 1 to %d", count, math.MaxInt32)
-	}
-	return count, nil
-}
-
-// splitReads cuts LJM's flat value array into each read frame's values.
-func splitReads(frames []Frame, values []float64) [][]float64 {
-	results := make([][]float64, len(frames))
+// copyReads copies LJM's flat value array into the Values of each read frame.
+func copyReads(frames []Frame, values []float64) {
 	offset := 0
-	for i, frame := range frames {
-		count, _ := frame.valueCount() // checked before the call
+	for _, frame := range frames {
 		if !frame.Write {
-			results[i] = values[offset : offset+count : offset+count]
+			copy(frame.Values, values[offset:])
 		}
-		offset += count
+		offset += len(frame.Values)
 	}
-	return results
 }
 
 // splitRegisters converts registers into LJM's parallel address and type arrays.

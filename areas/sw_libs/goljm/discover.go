@@ -13,19 +13,19 @@ import (
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/devicelist"
 )
 
-// FoundDevice is a device that ListAll found. It may be opened with Open.
+// FoundDevice is a device that a scan found. To use it, open it with [Open].
 type FoundDevice struct {
 	DeviceType     DeviceType
 	ConnectionType ConnectionType
 	SerialNumber   int
-	// IPAddress is the zero netip.Addr unless the connection uses TCP.
+	// IPAddress is the zero Addr if the connection is not TCP.
 	IPAddress netip.Addr
-	// Registers holds the bytes ListAllExtended read, in query order. ListAll leaves it nil.
+	// Registers is set only by ListAllExtended.
 	Registers []byte
 }
 
-// ListAll scans for devices of a type on a connection. DeviceAny and ConnectionAny match everything.
-// It only reports devices; open one with Open.
+// ListAll returns the devices that can be opened (LJM_ListAll). It does not open them.
+// [DeviceAny] and [ConnectionAny] match all devices. It returns at most 128 devices.
 func ListAll(deviceType DeviceType, connectionType ConnectionType) ([]FoundDevice, error) {
 	if err := Load(); err != nil {
 		return nil, err
@@ -36,7 +36,7 @@ func ListAll(deviceType DeviceType, connectionType ConnectionType) ([]FoundDevic
 	return foundDevices(list, code)
 }
 
-// ListAllS is ListAll with type names, such as "T7" and "USB", or "ANY".
+// ListAllS is [ListAll] with type names, such as "T7", "USB" or "ANY" (LJM_ListAllS).
 func ListAllS(deviceType, connectionType string) ([]FoundDevice, error) {
 	if err := checkNoNUL(deviceType, connectionType); err != nil {
 		return nil, err
@@ -50,16 +50,18 @@ func ListAllS(deviceType, connectionType string) ([]FoundDevice, error) {
 	return foundDevices(list, code)
 }
 
-// RegisterQuery asks ListAllExtended to read Count registers starting at Address.
+// RegisterQuery tells [ListAllExtended] to read Count registers that start at Address.
 type RegisterQuery struct {
 	Address int
 	Count   int
 }
 
-// ListAllExtended is ListAll that also reads registers from each device it finds,
-// returning at most maxFound devices. As in LJM, maxFound sizes the result buffers,
-// so a large one allocates memory for that many devices even if fewer are found.
-// The queries may read up to 65536 registers from each device in all.
+// ListAllExtended is [ListAll] that also reads registers from each device (LJM_ListAllExtended).
+// FoundDevice.Registers holds 2 bytes per register, in query order.
+//
+// It returns at most maxFound devices, and allocates buffers for that many.
+// It needs at least one query, and maxFound of 1 or more.
+// The queries can read at most 65536 registers per device in total.
 func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queries []RegisterQuery, maxFound int) ([]FoundDevice, error) {
 	if len(queries) == 0 || maxFound <= 0 || maxFound > math.MaxInt32 {
 		return nil, fmt.Errorf("goljm: ListAllExtended needs at least one query and maxFound from 1 to %d", math.MaxInt32)
@@ -93,11 +95,10 @@ func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queri
 	return foundDevices(list, code)
 }
 
-// maxRegisterQuery caps the registers that the queries read from one device, so the buffer size can't overflow.
-// No Modbus register range is larger than the 65536-register address space.
+// maxRegisterQuery is the size of the Modbus address space. It also prevents buffer size overflow.
 const maxRegisterQuery = math.MaxUint16 + 1
 
-// foundDevices converts what LJM found. It returns devices alongside a warning, and none with other errors.
+// foundDevices returns devices on success or a warning, and nil on other errors.
 func foundDevices(list *devicelist.List, code int32) ([]FoundDevice, error) {
 	err := check(code)
 	var ljmError Error
@@ -118,14 +119,18 @@ func foundDevices(list *devicelist.List, code int32) ([]FoundDevice, error) {
 	return devices, err
 }
 
-// SpecificIPsInfo returns LJM's JSON report on parsing its specific IPs file (LJM_SPECIFIC_IPS_FILE).
-// On a parse error it returns the report and the error together, because the report says what failed.
+// SpecificIPsInfo returns a JSON report on how LJM parsed the specific IPs file,
+// LJM_SPECIFIC_IPS_FILE (LJM_GetSpecificIPsInfo). The report has the keys
+// errorCode, IPs, message, filePath and invalidIPs.
+//
+// If the file has an error, such as [ErrConfigParsingError], SpecificIPsInfo returns
+// both the report and the error.
 func SpecificIPsInfo() (string, error) {
 	return readInfo(ljmGetSpecificIPsInfo)
 }
 
-// DeepSearchInfo returns LJM's JSON report on parsing its deep search file (LJM_DEEP_SEARCH_FILE).
-// On a parse error it returns the report and the error together.
+// DeepSearchInfo is [SpecificIPsInfo] for the deep search file,
+// LJM_DEEP_SEARCH_FILE (LJM_GetDeepSearchInfo).
 func DeepSearchInfo() (string, error) {
 	return readInfo(ljmGetDeepSearchInfo)
 }

@@ -15,6 +15,10 @@ type Register struct {
 }
 
 // Frame is one read or write in a call to [Device.Addresses].
+// It moves consecutive values, starting at Register. Each value has Register's data type,
+// so the Modbus address advances by that type's size from one value to the next.
+//
+// To read, set Count and leave Values empty. To write, set Values; Count is then 0 or len(Values).
 type Frame struct {
 	Register Register
 	// Write is true to write Values, and false to read Count values.
@@ -23,7 +27,7 @@ type Frame struct {
 	Count  int
 }
 
-// NameFrame is one read or write in a call to [Device.Names].
+// NameFrame is a [Frame] whose first register is given by name. See [Frame] for Count and Values.
 type NameFrame struct {
 	Name string
 	// Write is true to write Values, and false to read Count values.
@@ -113,7 +117,8 @@ func (d *Device) WriteNames(names []string, values []float64) error {
 }
 
 // Addresses does the reads and writes in frames (LJM_eAddresses).
-// It returns one slice per frame: the values read, or nil for a write.
+// It returns one slice per frame, in the order of frames. A read frame's slice holds its Count values.
+// A write frame's slice is nil: LJM reads nothing for a write.
 // It needs at least one frame, and each frame needs at least one value.
 func (d *Device) Addresses(frames []Frame) ([][]float64, error) {
 	if len(frames) == 0 {
@@ -169,10 +174,16 @@ func (d *Device) Names(frames []NameFrame) ([][]float64, error) {
 }
 
 // valueCount is how many values the frame moves.
+// A read frame has no Values, and a write frame's Count is 0 or len(Values).
 func (f Frame) valueCount() (int, error) {
 	count := f.Count
 	if f.Write {
 		count = len(f.Values)
+		if f.Count != 0 && f.Count != count {
+			return 0, fmt.Errorf("has Count %d but %d Values, want Count 0 or %d", f.Count, count, count)
+		}
+	} else if len(f.Values) != 0 {
+		return 0, fmt.Errorf("reads, so it needs no Values, but has %d", len(f.Values))
 	}
 	if count <= 0 || count > math.MaxInt32 {
 		return 0, fmt.Errorf("moves %d values, want 1 to %d", count, math.MaxInt32)

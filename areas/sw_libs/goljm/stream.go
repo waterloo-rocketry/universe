@@ -9,7 +9,10 @@ import (
 
 // StreamBatch is the result of one [Device.ReadStream].
 type StreamBatch struct {
-	// Values holds the scans in order. Each scan has one value per scan-list address.
+	// Values holds the scans in order, interleaved: each scan's values are together, in scan-list order.
+	// For the scan list [AIN0, AIN1], Values is
+	// [AIN0 scan 0, AIN1 scan 0, AIN0 scan 1, AIN1 scan 1, ...].
+	// It has scans * len(scanList) values. A sample that LJM lost can read -9999 (LJM_DUMMY_VALUE).
 	Values []float64
 	// DeviceBacklog is the number of scans in the device buffer. A healthy stream keeps it near 0.
 	DeviceBacklog int

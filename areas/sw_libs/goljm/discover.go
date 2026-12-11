@@ -59,6 +59,8 @@ type RegisterQuery struct {
 // ListAllExtended is ListAll that also reads registers from each device it finds,
 // returning at most maxFound devices. maxFound may be up to 128 (LJM_LIST_ALL_SIZE),
 // and the queries may read up to 65536 registers from each device in all.
+// LJM_ListAllExtended itself takes any maxFound; goljm caps it at ListAll's limit
+// so that the buffers it allocates for LJM stay bounded.
 func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queries []RegisterQuery, maxFound int) ([]FoundDevice, error) {
 	if len(queries) == 0 || maxFound <= 0 || maxFound > cabi.ListAllSize {
 		return nil, fmt.Errorf("goljm: ListAllExtended needs at least one query and maxFound from 1 to %d", cabi.ListAllSize)

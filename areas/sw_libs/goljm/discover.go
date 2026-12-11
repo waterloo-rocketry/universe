@@ -57,13 +57,12 @@ type RegisterQuery struct {
 }
 
 // ListAllExtended is ListAll that also reads registers from each device it finds,
-// returning at most maxFound devices. maxFound may be up to 128 (LJM_LIST_ALL_SIZE),
-// and the queries may read up to 65536 registers from each device in all.
-// LJM_ListAllExtended itself takes any maxFound; goljm caps it at ListAll's limit
-// so that the buffers it allocates for LJM stay bounded.
+// returning at most maxFound devices. As in LJM, maxFound sizes the result buffers,
+// so a large one allocates memory for that many devices even if fewer are found.
+// The queries may read up to 65536 registers from each device in all.
 func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queries []RegisterQuery, maxFound int) ([]FoundDevice, error) {
-	if len(queries) == 0 || maxFound <= 0 || maxFound > cabi.ListAllSize {
-		return nil, fmt.Errorf("goljm: ListAllExtended needs at least one query and maxFound from 1 to %d", cabi.ListAllSize)
+	if len(queries) == 0 || maxFound <= 0 || maxFound > math.MaxInt32 {
+		return nil, fmt.Errorf("goljm: ListAllExtended needs at least one query and maxFound from 1 to %d", math.MaxInt32)
 	}
 	if err := Load(); err != nil {
 		return nil, err
@@ -82,7 +81,12 @@ func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queri
 			return nil, fmt.Errorf("goljm: ListAllExtended queries read more than %d registers", maxRegisterQuery)
 		}
 	}
-	list := devicelist.New(maxFound, registersPerDevice*cabi.BytesPerRegister)
+	bytesPerDevice := registersPerDevice * cabi.BytesPerRegister
+	// The register buffer's size must not overflow, or LJM would write past a smaller buffer.
+	if maxFound > math.MaxInt/bytesPerDevice {
+		return nil, fmt.Errorf("goljm: ListAllExtended of %d devices reading %d bytes each is too large", maxFound, bytesPerDevice)
+	}
+	list := devicelist.New(maxFound, bytesPerDevice)
 	code := ljmListAllExtended(int32(deviceType), int32(connectionType), int32(len(queries)), &addresses[0], &counts[0],
 		int32(maxFound), &list.Found, &list.DeviceTypes[0], &list.ConnectionTypes[0], &list.SerialNumbers[0], &list.IPAddresses[0],
 		&list.Registers[0])

@@ -58,7 +58,8 @@ func TestListAllSRejectsUnknownType(t *testing.T) {
 func TestListAllExtended(t *testing.T) {
 	requireLJM(t)
 	const serialNumberRegister = 60028 // SERIAL_NUMBER, 2 registers
-	devices, err := goljm.ListAllExtended(goljm.DeviceT7, goljm.ConnectionUSB, []goljm.RegisterQuery{{Address: serialNumberRegister, Count: 2}}, 4)
+	// More than LJM_LIST_ALL_SIZE (128): that limit belongs to ListAll, not ListAllExtended.
+	devices, err := goljm.ListAllExtended(goljm.DeviceT7, goljm.ConnectionUSB, []goljm.RegisterQuery{{Address: serialNumberRegister, Count: 2}}, 200)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ func TestListAllExtendedRejectsBadQueries(t *testing.T) {
 		{"address past 65535", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 70000, Count: 2}}, 4},
 		{"count past the address space", []goljm.RegisterQuery{{Address: 0, Count: 2}, {Address: 0, Count: 1 << 20}}, 4},
 		{"counts past the address space in all", []goljm.RegisterQuery{{Address: 0, Count: 1 << 16}, {Address: 0, Count: 1}}, 4},
-		{"maxFound past LJM_LIST_ALL_SIZE", []goljm.RegisterQuery{{Address: 60028, Count: 2}}, 129},
+		{"maxFound past a C int", []goljm.RegisterQuery{{Address: 60028, Count: 2}}, math.MaxInt32 + 1},
 		{"largest maxFound", []goljm.RegisterQuery{{Address: 60028, Count: 2}}, math.MaxInt},
 	}
 	for _, test := range tests {

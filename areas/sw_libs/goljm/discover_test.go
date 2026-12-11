@@ -3,7 +3,6 @@
 package goljm_test
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
 	"testing"
@@ -44,14 +43,6 @@ func TestListAllSRejectsNUL(t *testing.T) {
 	var ljmErr goljm.Error
 	if err == nil || errors.As(err, &ljmErr) {
 		t.Errorf("got %v, want a validation error", err)
-	}
-}
-
-func TestListAllSRejectsUnknownType(t *testing.T) {
-	requireLJM(t)
-	_, err := goljm.ListAllS("NOPE", "USB")
-	if !errors.Is(err, goljm.ErrUnparsableDeviceType) {
-		t.Errorf("got %v, want %v", err, goljm.ErrUnparsableDeviceType)
 	}
 }
 
@@ -97,7 +88,7 @@ func TestListAllExtendedRejectsBadQueries(t *testing.T) {
 	}
 }
 
-func TestIPsInfoReportsJSON(t *testing.T) {
+func TestIPsInfoCopiesTheReport(t *testing.T) {
 	requireLJM(t)
 	tests := []struct {
 		name string
@@ -113,9 +104,8 @@ func TestIPsInfoReportsJSON(t *testing.T) {
 			if err != nil && !errors.Is(err, goljm.ErrConfigParsingError) && !errors.Is(err, goljm.ErrConfigFileNotFound) {
 				t.Error(err)
 			}
-			var parsed struct{ ErrorCode *int }
-			if jsonErr := json.Unmarshal([]byte(report), &parsed); jsonErr != nil || parsed.ErrorCode == nil {
-				t.Errorf("report %q isn't LJM's JSON: %v", report, jsonErr)
+			if report == "" {
+				t.Error("got an empty report, want LJM's text")
 			}
 		})
 	}

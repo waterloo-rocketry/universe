@@ -180,8 +180,8 @@ func CleanInterval(id int32) error {
 	return check(ljmCleanInterval(id))
 }
 
-// HostTick returns LJM's system clock in microseconds.
-func HostTick() (uint64, error) {
+// HostTick returns LJM's system clock in microseconds, as a signed 64-bit integer like C's long long.
+func HostTick() (int64, error) {
 	if err := Load(); err != nil {
 		return 0, err
 	}

@@ -74,7 +74,7 @@ var (
 	ljmStartInterval             func(id, microseconds int32) int32
 	ljmWaitForNextInterval       func(id int32, skipped *int32) int32
 	ljmCleanInterval             func(id int32) int32
-	ljmGetHostTick               func() uint64
+	ljmGetHostTick               func() int64
 	ljmGetHostTick32Bit          func(upper, lower *uint32)
 	ljmFLOAT32ToByteArray        func(values *float32, registerOffset, count int32, bytes *byte)
 	ljmByteArrayToFLOAT32        func(bytes *byte, registerOffset, count int32, values *float32)

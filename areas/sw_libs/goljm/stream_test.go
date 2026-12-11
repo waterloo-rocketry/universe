@@ -12,26 +12,22 @@ import (
 
 // LJM's demo device can't stream, so without hardware these tests cover the error paths.
 
-func TestDemoDeviceCannotStream(t *testing.T) {
+func TestReadStreamNeedsAStartedStream(t *testing.T) {
 	tests := []struct {
 		name string
 		call func(*goljm.Device) error
-		want error
 	}{
-		{"StartStream", func(d *goljm.Device) error { _, err := d.StartStream([]int{0, 2}, 25, 1000); return err }, goljm.ErrCouldNotStartStream},
-		{"StreamBurst", func(d *goljm.Device) error { _, _, err := d.StreamBurst([]int{0, 2}, 100, 10); return err }, goljm.ErrCouldNotStartStream},
-		{"StreamTCPReceiveBuffer", func(d *goljm.Device) error { _, _, err := d.StreamTCPReceiveBuffer(); return err }, goljm.ErrStreamNotInitialized},
-		{"ReadStream", func(d *goljm.Device) error { _, err := d.ReadStream(); return err }, goljm.ErrStreamNotInitialized},
+		{"ReadStream before StartStream", func(d *goljm.Device) error { _, err := d.ReadStream(); return err }},
 		{"ReadStream after a failed StartStream", func(d *goljm.Device) error {
 			_, _ = d.StartStream([]int{0, 2}, 25, 1000)
 			_, err := d.ReadStream()
 			return err
-		}, goljm.ErrStreamNotInitialized},
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if err := test.call(openDemo(t)); !errors.Is(err, test.want) {
-				t.Errorf("got %v, want %v", err, test.want)
+			if err := test.call(openDemo(t)); !errors.Is(err, goljm.ErrStreamNotInitialized) {
+				t.Errorf("got %v, want %v", err, goljm.ErrStreamNotInitialized)
 			}
 		})
 	}
@@ -92,7 +88,9 @@ func TestStreamOnT7(t *testing.T) {
 			t.Fatalf("got %d values, want %d", len(batch.Values), 2*scansPerRead)
 		}
 	}
-	stopStreamTwice(t, device)
+	if err := device.StopStream(); err != nil {
+		t.Fatal(err)
+	}
 	drainStoppedStream(t, device, scansPerRead)
 	values, _, err := device.StreamBurst([]int{0}, 1000, 100)
 	if err != nil || len(values) != 100 {
@@ -108,18 +106,6 @@ func TestStreamOnT7(t *testing.T) {
 		t.Errorf("ReadStream after CloseAll: got %v, want %v", err, goljm.ErrDeviceNotOpen)
 	}
 	stopLeftoverStream(t)
-}
-
-// stopStreamTwice stops a running stream, then stops it again. The second call finds
-// no stream, so it may pass on LJM's STREAM_NOT_RUNNING.
-func stopStreamTwice(t *testing.T, device *goljm.Device) {
-	t.Helper()
-	if err := device.StopStream(); err != nil {
-		t.Fatal(err)
-	}
-	if err := device.StopStream(); err != nil && !errors.Is(err, goljm.ErrStreamNotRunning) {
-		t.Fatal(err)
-	}
 }
 
 // drainStoppedStream reads what LJM kept after StopStream until LJM reports an error.

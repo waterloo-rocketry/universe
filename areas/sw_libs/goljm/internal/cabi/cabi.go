@@ -31,6 +31,14 @@ const DefaultFeedbackSize = 62
 // WriteDirection is LJM_WRITE, which marks a frame as a write in LJM_eAddresses.
 const WriteDirection = 1
 
+// Buffer sizes for the address strings LJM writes.
+const (
+	// IPv4StringSize is LJM_IPv4_STRING_SIZE.
+	IPv4StringSize = 16
+	// MACStringSize is LJM_MAC_STRING_SIZE.
+	MACStringSize = 18
+)
+
 // String returns the text before the first NUL in buffer, or all of buffer if it has no NUL.
 func String(buffer []byte) string {
 	if end := bytes.IndexByte(buffer, 0); end >= 0 {

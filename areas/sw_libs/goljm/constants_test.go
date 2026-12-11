@@ -61,6 +61,28 @@ func TestConstantsMatchHeader(t *testing.T) {
 		{"raw Modbus", "", map[string]any{
 			"LJM_DEFAULT_UNIT_ID": goljm.DefaultUnitID,
 		}},
+		{"log levels", "", map[string]any{
+			"LJM_STREAM_PACKET": goljm.LogStreamPacket,
+			"LJM_TRACE":         goljm.LogTrace,
+			"LJM_DEBUG":         goljm.LogDebug,
+			"LJM_INFO":          goljm.LogInfo,
+			"LJM_PACKET":        goljm.LogPacket,
+			"LJM_WARNING":       goljm.LogWarning,
+			"LJM_USER":          goljm.LogUser,
+			"LJM_ERROR":         goljm.LogError,
+			"LJM_FATAL":         goljm.LogFatal,
+		}},
+		{"thermocouple types", "LJM_tt", map[string]any{
+			"LJM_ttB": goljm.ThermocoupleB,
+			"LJM_ttE": goljm.ThermocoupleE,
+			"LJM_ttJ": goljm.ThermocoupleJ,
+			"LJM_ttK": goljm.ThermocoupleK,
+			"LJM_ttN": goljm.ThermocoupleN,
+			"LJM_ttR": goljm.ThermocoupleR,
+			"LJM_ttS": goljm.ThermocoupleS,
+			"LJM_ttT": goljm.ThermocoupleT,
+			"LJM_ttC": goljm.ThermocoupleC,
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

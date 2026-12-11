@@ -3,7 +3,9 @@
 package goljm
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
 )
@@ -35,4 +37,30 @@ func ErrorToString(code Error) (string, error) {
 	buffer := make([]byte, cabi.MaxNameSize)
 	ljmErrorToString(int32(code), &buffer[0])
 	return cabi.String(buffer), nil
+}
+
+// failed reports whether err is a real failure, not nil or an LJM warning.
+func failed(err error) bool {
+	var ljmError Error
+	return err != nil && !(errors.As(err, &ljmError) && ljmError.IsWarning())
+}
+
+// check turns an LJM return code into a Go error.
+func check(code int32) error {
+	if code == 0 {
+		return nil
+	}
+	return Error(code)
+}
+
+// checkNoNUL rejects text with a NUL byte, which C would read as the end of the string.
+// A trailing NUL is rejected too: purego passes such a string's own memory to C instead
+// of copying it, which would leave LJM holding a pointer into the Go heap.
+func checkNoNUL(texts ...string) error {
+	for _, text := range texts {
+		if strings.IndexByte(text, 0) >= 0 {
+			return fmt.Errorf("goljm: text %q has a NUL byte", text)
+		}
+	}
+	return nil
 }

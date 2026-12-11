@@ -11,6 +11,13 @@
 // On a warning, a function still returns its data. Check for a warning before you discard the data.
 // On other errors, assume that the data is not valid, unless the function says differently.
 //
+// # Concurrency
+//
+// LJM is thread-safe. Functions and [Device] methods are safe for concurrent use, with these exceptions:
+//
+//   - [Device.Close]: no other call can be using the Device.
+//   - [CloseAll]: no other call can be using any Device, [Open] and [OpenS] included.
+//
 // The generate command reads the copy of LJM's header in internal/ljmheader.
 //
 //go:generate go run ./internal/generrors errors_generated.go

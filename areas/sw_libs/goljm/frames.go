@@ -8,13 +8,13 @@ import (
 	"math"
 )
 
-// Register is a Modbus register address and its data type, as NameToAddress returns them.
+// Register is a Modbus address and its data type.
 type Register struct {
 	Address int
 	Type    DataType
 }
 
-// Frame is one read or write in a call to Device.Addresses.
+// Frame is one read or write in a call to [Device.Addresses].
 type Frame struct {
 	Register Register
 	// Write is true to write Values, and false to read Count values.
@@ -23,7 +23,7 @@ type Frame struct {
 	Count  int
 }
 
-// NameFrame is one read or write in a call to Device.Names.
+// NameFrame is one read or write in a call to [Device.Names].
 type NameFrame struct {
 	Name string
 	// Write is true to write Values, and false to read Count values.
@@ -32,9 +32,9 @@ type NameFrame struct {
 	Count  int
 }
 
-// NamesToAddresses looks up each register name, like LJM_NamesToAddresses.
-// As in LJM, an unknown name doesn't stop the lookup: its Register has Address -1 and
-// Type TypeInvalid (both LJM_INVALID_NAME_ADDRESS), and the error is ErrInvalidName.
+// NamesToAddresses returns the register for each name (LJM_NamesToAddresses).
+// An unknown name gets Address -1 and Type [TypeInvalid], and NamesToAddresses
+// returns all the registers with [ErrInvalidName].
 func NamesToAddresses(names []string) ([]Register, error) {
 	registers := make([]Register, len(names))
 	var lookupErr error
@@ -53,7 +53,8 @@ func NamesToAddresses(names []string) ([]Register, error) {
 	return registers, lookupErr
 }
 
-// ReadAddresses reads one value from each register, in one request where LJM can.
+// ReadAddresses reads one value from each register (LJM_eReadAddresses).
+// It needs at least one register. LJM can combine consecutive addresses into one operation.
 func (d *Device) ReadAddresses(registers []Register) ([]float64, error) {
 	if len(registers) == 0 {
 		return nil, errors.New("goljm: ReadAddresses needs at least one register")
@@ -71,7 +72,8 @@ func (d *Device) ReadAddresses(registers []Register) ([]float64, error) {
 	return values, err
 }
 
-// WriteAddresses writes values[i] to registers[i], in one request where LJM can.
+// WriteAddresses writes values[i] to registers[i] (LJM_eWriteAddresses).
+// The slices must have the same length, and must not be empty.
 func (d *Device) WriteAddresses(registers []Register, values []float64) error {
 	if len(registers) == 0 || len(registers) != len(values) {
 		return fmt.Errorf("goljm: WriteAddresses needs one value per register, got %d registers and %d values", len(registers), len(values))
@@ -84,8 +86,8 @@ func (d *Device) WriteAddresses(registers []Register, values []float64) error {
 	return checkFrames(ljmEWriteAddresses(d.handle, int32(len(registers)), &addresses[0], &types[0], &values[0], &errorAddress), errorAddress)
 }
 
-// ReadNames reads one value from each named register.
-// Names are looked up locally first, then read in one request where LJM can.
+// ReadNames is [Device.ReadAddresses] by name. If a name is unknown, it sends nothing
+// and returns [ErrInvalidName].
 func (d *Device) ReadNames(names []string) ([]float64, error) {
 	if len(names) == 0 {
 		return nil, errors.New("goljm: ReadNames needs at least one name")
@@ -97,7 +99,8 @@ func (d *Device) ReadNames(names []string) ([]float64, error) {
 	return d.ReadAddresses(registers)
 }
 
-// WriteNames writes values[i] to the register named names[i].
+// WriteNames is [Device.WriteAddresses] by name. If a name is unknown, it writes nothing
+// and returns [ErrInvalidName].
 func (d *Device) WriteNames(names []string, values []float64) error {
 	if len(names) == 0 || len(names) != len(values) {
 		return fmt.Errorf("goljm: WriteNames needs one value per name, got %d names and %d values", len(names), len(values))
@@ -109,8 +112,9 @@ func (d *Device) WriteNames(names []string, values []float64) error {
 	return d.WriteAddresses(registers, values)
 }
 
-// Addresses does a mix of reads and writes, using each frame's Register.
+// Addresses does the reads and writes in frames (LJM_eAddresses).
 // It returns one slice per frame: the values read, or nil for a write.
+// It needs at least one frame, and each frame needs at least one value.
 func (d *Device) Addresses(frames []Frame) ([][]float64, error) {
 	if len(frames) == 0 {
 		return nil, errors.New("goljm: Addresses needs at least one frame")
@@ -148,7 +152,7 @@ func (d *Device) Addresses(frames []Frame) ([][]float64, error) {
 	return splitReads(frames, values), err
 }
 
-// Names is Addresses with register names. Names are looked up locally first.
+// Names is [Device.Addresses] by name (LJM_eNames). If a name is unknown, it sends nothing.
 func (d *Device) Names(frames []NameFrame) ([][]float64, error) {
 	if len(frames) == 0 {
 		return nil, errors.New("goljm: Names needs at least one frame")

@@ -1,0 +1,45 @@
+//go:build darwin || linux || windows
+
+package goljm
+
+// LJM's constants. constants_test.go checks each one that LabJackM.h defines against
+// the copy in internal/ljmheader. Buffer sizes are in internal/cabi. The error codes are in errors_generated.go.
+
+// DeviceType is an LJM device type (LJM_dt*).
+type DeviceType int32
+
+// Device types.
+const (
+	DeviceAny     DeviceType = 0
+	DeviceT4      DeviceType = 4
+	DeviceT7      DeviceType = 7
+	DeviceT8      DeviceType = 8
+	DeviceTSeries DeviceType = 84
+	DeviceDigit   DeviceType = 200
+)
+
+// ConnectionType is an LJM connection type (LJM_ct*).
+type ConnectionType int32
+
+// Connection types.
+const (
+	ConnectionAny         ConnectionType = 0
+	ConnectionUSB         ConnectionType = 1
+	ConnectionTCP         ConnectionType = 2
+	ConnectionEthernet    ConnectionType = 3
+	ConnectionWiFi        ConnectionType = 4
+	ConnectionNetworkUDP  ConnectionType = 5
+	ConnectionEthernetUDP ConnectionType = 6
+	ConnectionWiFiUDP     ConnectionType = 7
+	ConnectionNetworkAny  ConnectionType = 8
+	ConnectionEthernetAny ConnectionType = 9
+	ConnectionWiFiAny     ConnectionType = 10
+	ConnectionAnyUDP      ConnectionType = 11
+)
+
+// Identifiers for Open and OpenS.
+const (
+	IdentifierAny = "ANY"
+	// DemoMode opens a simulated device, for testing without hardware.
+	DemoMode = "-2"
+)

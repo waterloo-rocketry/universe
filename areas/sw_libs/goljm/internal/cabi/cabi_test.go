@@ -4,7 +4,14 @@ import (
 	"testing"
 
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/headertest"
 )
+
+func TestSizesMatchHeader(t *testing.T) {
+	headertest.Check(t, "", map[string]any{
+		"LJM_MAX_NAME_SIZE": cabi.MaxNameSize,
+	})
+}
 
 func TestString(t *testing.T) {
 	tests := []struct {

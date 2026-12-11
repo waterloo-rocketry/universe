@@ -21,6 +21,6 @@ CI runs the lints and the tests on Linux only; `make lint` vets the macOS and Wi
 Tests that need LJM skip when LJM isn't installed.
 Set `GOLJM_REQUIRE_LJM=1` to make them fail instead.
 
-`errors_generated.go` comes from the copy of LJM's header in `internal/ljmheader`.
-`make lint` fails if the generated file is out of date.
+`errors_generated.go` comes from the copy of LJM's header in `internal/ljmheader`, and
+tests check goljm's other constants against it. `make lint` fails if the generated file is out of date.
 To move to a new LJM release, follow `internal/ljmheader/README.md`.

@@ -9,7 +9,7 @@ import (
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/library"
 )
 
-// Load opens the installed LJM shared library.
+// Load opens the installed LJM library. It returns an error if LJM is not installed.
 func Load() error {
 	if _, err := library.Open(library.Names...); err != nil {
 		return fmt.Errorf("goljm: load LJM: %w", err)

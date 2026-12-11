@@ -20,6 +20,14 @@ lists under "Goroutines".
 
 Needs Go 1.27 or newer, and LJM installed to use it. Supports macOS, Linux and Windows.
 
+## Less tested: raw packets and Modbus Feedback
+
+`WriteRaw`, `ReadRaw`, `AddressesToMBFB`, `MBFBComm` and `UpdateValues` are less tested than the rest.
+The demo device can't exercise most of them: it returns an empty packet to `MBFBComm`,
+and `WriteRaw` and `ReadRaw` fail on it. The tests build a command, parse a hand-made
+response and check the arguments. They have not run against a real device. Few programs need
+these calls, so check them on your hardware before you rely on them.
+
 ## Development
 
 ```sh

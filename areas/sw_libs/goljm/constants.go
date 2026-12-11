@@ -69,3 +69,6 @@ const (
 	// ScanNotRead (LJM_SCAN_NOT_READ) marks a value that LJM didn't receive.
 	ScanNotRead = -8888.0
 )
+
+// DefaultUnitID is LJM_DEFAULT_UNIT_ID, the Modbus unit ID for MBFBComm.
+const DefaultUnitID = 1

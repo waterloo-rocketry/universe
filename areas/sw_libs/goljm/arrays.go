@@ -134,7 +134,7 @@ func (d *Device) ReadNameString(name string) (string, error) {
 	if err := checkStringRegister(name); err != nil {
 		return "", err
 	}
-	buffer := make([]byte, cabi.MaxStringLength+1)
+	buffer := make([]byte, cabi.StringAllocationSize)
 	err := check(ljmEReadNameString(d.handle, name, &buffer[0])) // before cabi.String reads the buffer
 	return returnUnlessFailed(cabi.String(buffer), err)
 }
@@ -146,7 +146,7 @@ func (d *Device) ReadAddressString(address int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	buffer := make([]byte, cabi.MaxStringLength+1)
+	buffer := make([]byte, cabi.StringAllocationSize)
 	err = check(ljmEReadAddressString(d.handle, cAddress, &buffer[0])) // before cabi.String reads the buffer
 	return returnUnlessFailed(cabi.String(buffer), err)
 }

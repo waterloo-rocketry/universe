@@ -21,6 +21,10 @@ const BytesPerRegister = 2
 // MaxStringLength is LJM_STRING_MAX_SIZE, the longest string register value, without its NUL.
 const MaxStringLength = 49
 
+// StringAllocationSize is LJM_STRING_ALLOCATION_SIZE, the buffer size a string register
+// read needs. LJM declares it apart from MaxStringLength, so don't derive one from the other.
+const StringAllocationSize = 50
+
 // String returns the text before the first NUL in buffer, or all of buffer if it has no NUL.
 func String(buffer []byte) string {
 	if end := bytes.IndexByte(buffer, 0); end >= 0 {

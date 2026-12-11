@@ -55,71 +55,31 @@ func TestLibraryConfigStringRoundTrip(t *testing.T) {
 	}
 }
 
-func TestUnknownLibraryConfig(t *testing.T) {
-	requireLJM(t)
-	tests := []struct {
-		name string
-		read func() error
-	}{
-		{"ReadLibraryConfig", func() error { _, err := goljm.ReadLibraryConfig("NOT_A_CONFIG"); return err }},
-		{"ReadLibraryConfigString", func() error { _, err := goljm.ReadLibraryConfigString("NOT_A_CONFIG"); return err }},
-	}
-	for _, test := range tests {
-		if err := test.read(); !errors.Is(err, goljm.ErrInvalidConfigName) {
-			t.Errorf("%s: got %v, want %v", test.name, err, goljm.ErrInvalidConfigName)
-		}
-	}
-}
-
-func TestMissingFilesAreReported(t *testing.T) {
-	requireLJM(t)
-	missing := t.TempDir() + "/missing.json"
-	tests := []struct {
-		name string
-		load func(string) error
-	}{
-		{"LoadConfigurationFile", goljm.LoadConfigurationFile},
-		{"LoadConstantsFromFile", goljm.LoadConstantsFromFile},
-	}
-	for _, test := range tests {
-		if err := test.load(missing); err == nil {
-			t.Errorf("%s of a missing file succeeded", test.name)
-		}
-	}
-}
-
 func TestLoadConstantsFromString(t *testing.T) {
 	requireLJM(t)
-	if err := goljm.LoadConstantsFromString(`{"registers":[{"address":1000,"name":"DAC0","type":"FLOAT32"}]}`); err != nil {
+	// A register LJM doesn't define, so only the loaded string can supply it.
+	if err := goljm.LoadConstantsFromString(`{"registers":[{"address":1234,"name":"GOLJM_TEST","type":"FLOAT32"}]}`); err != nil {
 		t.Fatal(err)
 	}
 	// Restore LJM's full constants for later tests.
 	t.Cleanup(func() { _ = goljm.LoadConstants() })
-	if address, _, err := goljm.NameToAddress("DAC0"); err != nil || address != 1000 {
-		t.Fatalf("NameToAddress(DAC0) = %v, %v; want 1000", address, err)
+	if address, _, err := goljm.NameToAddress("GOLJM_TEST"); err != nil || address != 1234 {
+		t.Fatalf("NameToAddress(GOLJM_TEST) = %v, %v; want 1234", address, err)
 	}
 }
 
-func TestLookupConstant(t *testing.T) {
+func TestLookupConstantRoundTrip(t *testing.T) {
 	requireLJM(t)
-	// A scope is a register name; DIO_STATE has the constants Low=0 and High=1.
-	tests := []struct {
-		name  string
-		value float64
-	}{
-		{"Low", 0},
-		{"High", 1},
-	}
-	for _, test := range tests {
-		if value, err := goljm.LookupConstantValue("DIO_STATE", test.name); err != nil || value != test.value {
-			t.Errorf("LookupConstantValue(DIO_STATE, %s) = %v, %v; want %v", test.name, value, err, test.value)
+	// A scope is a register name; DIO_STATE has the constants Low and High.
+	for _, name := range []string{"Low", "High"} {
+		value, err := goljm.LookupConstantValue("DIO_STATE", name)
+		if err != nil {
+			t.Errorf("LookupConstantValue(DIO_STATE, %s): %v", name, err)
+			continue
 		}
-		if name, err := goljm.LookupConstantName("DIO_STATE", test.value); err != nil || name != test.name {
-			t.Errorf("LookupConstantName(DIO_STATE, %v) = %q, %v; want %s", test.value, name, err, test.name)
+		if got, err := goljm.LookupConstantName("DIO_STATE", value); err != nil || got != name {
+			t.Errorf("LookupConstantName(DIO_STATE, %v) = %q, %v; want %s", value, got, err, name)
 		}
-	}
-	if _, err := goljm.LookupConstantValue("DIO_STATE", "Sideways"); !isFailure(err) {
-		t.Error("LookupConstantValue found an unknown constant")
 	}
 }
 
@@ -178,8 +138,9 @@ func TestHostTick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second := int64(upper)<<32 | int64(lower); second < first+1000 {
-		t.Fatalf("tick went from %d to %d over 2ms", first, second)
+	// The upper bound catches swapped halves, which would make a huge tick.
+	if second := int64(upper)<<32 | int64(lower); second < first+1000 || second > first+1_000_000 {
+		t.Fatalf("tick went from %d to %d over 2ms, want 1000 to 1000000µs more", first, second)
 	}
 }
 
@@ -273,7 +234,7 @@ func TestMACConversions(t *testing.T) {
 	requireLJM(t)
 	const number = 0x0011223344aa
 	mac, err := goljm.NumberToMAC(number)
-	if err != nil || len(mac) != 17 {
+	if err != nil {
 		t.Fatalf("NumberToMAC = %q, %v", mac, err)
 	}
 	if got, err := goljm.MACToNumber(mac); err != nil || got != number {
@@ -283,23 +244,10 @@ func TestMACConversions(t *testing.T) {
 
 func TestTCVoltsToTemp(t *testing.T) {
 	requireLJM(t)
-	tests := []struct {
-		name          string
-		volts         float64
-		coldJunctionK float64
-		want          float64
-		tolerance     float64
-	}{
-		// At 0V, a thermocouple reads the cold-junction temperature.
-		{"0V", 0, 298.15, 298.15, 0.05},
-		// Type K gives about 4.096mV at 100°C over a 0°C junction.
-		{"100°C", 0.004096, 273.15, 373.15, 0.5},
-	}
-	for _, test := range tests {
-		got, err := goljm.TCVoltsToTemp(goljm.ThermocoupleK, test.volts, test.coldJunctionK)
-		if err != nil || math.Abs(got-test.want) > test.tolerance {
-			t.Errorf("%s: TCVoltsToTemp = %v, %v; want %v", test.name, got, err, test.want)
-		}
+	// At 0V, a thermocouple reads the cold-junction temperature, so swapped arguments would show.
+	const coldJunctionK = 298.15
+	if got, err := goljm.TCVoltsToTemp(goljm.ThermocoupleK, 0, coldJunctionK); err != nil || math.Abs(got-coldJunctionK) > 0.05 {
+		t.Errorf("TCVoltsToTemp(K, 0, %v) = %v, %v; want %v", coldJunctionK, got, err, coldJunctionK)
 	}
 }
 

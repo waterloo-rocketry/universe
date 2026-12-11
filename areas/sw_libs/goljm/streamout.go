@@ -7,12 +7,13 @@ import (
 	"math"
 )
 
-// The stream-out calls don't take the device's stream lock, so a goroutine can keep
-// a stream-out queue full while another blocks in ReadStream.
+// Stream-out methods don't take streamMutex, so they can run during ReadStream.
 
-// InitializeAperiodicStreamOut sets up stream-out index to write targetAddress,
-// such as DAC0's, from values you supply later with WriteAperiodicStreamOut.
-// Start the stream with StartStream, including the stream-out's address in the scan list.
+// InitializeAperiodicStreamOut configures stream-out number index to write to targetAddress
+// (LJM_InitializeAperiodicStreamOut). T-series devices have at most 4 stream-outs.
+// Supply the values with [Device.WriteAperiodicStreamOut]. Then call [Device.StartStream]
+// with the stream-out address in the scan list.
+// It is safe to call while another goroutine is in [Device.ReadStream].
 func (d *Device) InitializeAperiodicStreamOut(index, targetAddress int, scanRate float64) error {
 	cIndex, cTarget, err := toCStreamOut(index, targetAddress)
 	if err != nil {
@@ -21,8 +22,10 @@ func (d *Device) InitializeAperiodicStreamOut(index, targetAddress int, scanRate
 	return check(ljmInitializeAperiodicStreamOut(d.handle, cIndex, cTarget, scanRate))
 }
 
-// WriteAperiodicStreamOut queues values on an aperiodic stream-out.
-// It returns how many more values LJM's queue can take.
+// WriteAperiodicStreamOut adds values to the queue of an aperiodic stream-out
+// (LJM_WriteAperiodicStreamOut). It returns the number of values that the queue can still accept.
+// values must not be empty. Call [Device.InitializeAperiodicStreamOut] first.
+// It is safe to call while another goroutine is in [Device.ReadStream].
 func (d *Device) WriteAperiodicStreamOut(index int, values []float64) (int, error) {
 	cIndex, err := toCStreamOutIndex(index)
 	if err != nil {
@@ -36,8 +39,9 @@ func (d *Device) WriteAperiodicStreamOut(index int, values []float64) (int, erro
 	return returnUnlessFailed(int(room), err)
 }
 
-// PeriodicStreamOut sets up stream-out index to write values to targetAddress
-// in a loop, one value per scan. values is one period of the waveform.
+// PeriodicStreamOut configures stream-out number index to write values to targetAddress
+// in a loop (LJM_PeriodicStreamOut). values is one period of the waveform, and must not be empty.
+// It is safe to call while another goroutine is in [Device.ReadStream].
 func (d *Device) PeriodicStreamOut(index, targetAddress int, scanRate float64, values []float64) error {
 	cIndex, cTarget, err := toCStreamOut(index, targetAddress)
 	if err != nil {
@@ -57,8 +61,7 @@ func toCStreamOut(index, targetAddress int) (cIndex, cTarget int32, err error) {
 	return cIndex, cTarget, err
 }
 
-// toCStreamOutIndex converts a stream-out index for LJM, which checks the range itself.
-// It only rejects an index that a C int can't hold, which would otherwise wrap to a valid one.
+// toCStreamOutIndex rejects an index that would wrap in a C int. LJM checks the range.
 func toCStreamOutIndex(index int) (int32, error) {
 	if index < math.MinInt32 || index > math.MaxInt32 {
 		return 0, fmt.Errorf("goljm: stream-out index %d doesn't fit a C int", index)

@@ -33,9 +33,9 @@ func TestStreamOutArgumentsAreValidatedBeforeLJM(t *testing.T) {
 		name string
 		call func(*goljm.Device) error
 	}{
-		{"index too high", func(d *goljm.Device) error { return d.InitializeAperiodicStreamOut(4, dac0, 1000) }},
+		{"index past a C int", func(d *goljm.Device) error { return d.InitializeAperiodicStreamOut(1<<32, dac0, 1000) }},
 		{"bad init target", func(d *goljm.Device) error { return d.InitializeAperiodicStreamOut(0, -1, 1000) }},
-		{"negative index", func(d *goljm.Device) error { _, err := d.WriteAperiodicStreamOut(-1, []float64{1}); return err }},
+		{"index below a C int", func(d *goljm.Device) error { _, err := d.WriteAperiodicStreamOut(-1<<32, []float64{1}); return err }},
 		{"no values", func(d *goljm.Device) error { _, err := d.WriteAperiodicStreamOut(0, nil); return err }},
 		{"bad target", func(d *goljm.Device) error { return d.PeriodicStreamOut(0, 70000, 1000, []float64{1}) }},
 		{"no wave", func(d *goljm.Device) error { return d.PeriodicStreamOut(0, dac0, 1000, nil) }},

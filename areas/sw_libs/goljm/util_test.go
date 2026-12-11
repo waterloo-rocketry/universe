@@ -178,7 +178,7 @@ func TestHostTick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if second := uint64(upper)<<32 | uint64(lower); second < first+1000 {
+	if second := int64(upper)<<32 | int64(lower); second < first+1000 {
 		t.Fatalf("tick went from %d to %d over 2ms", first, second)
 	}
 }

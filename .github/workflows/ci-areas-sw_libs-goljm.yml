@@ -1,0 +1,43 @@
+name: CI
+
+# Runs on pull requests that change goljm (it lives at
+# areas/sw_libs/goljm in the universe monorepo)
+on:
+  pull_request:
+    paths: ["areas/sw_libs/goljm/**"]
+
+defaults:
+  run:
+    working-directory: areas/sw_libs/goljm
+
+env:
+  GOTOOLCHAIN: local # don't let go switch to a newer version
+
+jobs:
+  lint:
+    # Lints don't depend on the runner's OS: vet covers every platform with GOOS.
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: areas/sw_libs/goljm/go.mod
+          cache-dependency-path: areas/sw_libs/goljm/go.sum
+      - run: make lint
+
+  test:
+    # Test on the minimum Go in go.mod, so we don't use anything newer.
+    # Only Linux: production runs on Linux, and lint vets the macOS and Windows code.
+    name: Test
+    runs-on: ubuntu-latest
+    env:
+      CGO_ENABLED: "1" # -race needs cgo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: areas/sw_libs/goljm/go.mod
+          cache-dependency-path: areas/sw_libs/goljm/go.sum
+      - name: Test
+        run: go test -race -count=1 ./...

@@ -3,7 +3,11 @@
 // size against LabJackM.h.
 package cabi
 
-import "bytes"
+import (
+	"bytes"
+	"encoding/binary"
+	"net/netip"
+)
 
 // MaxNameSize is LJM_MAX_NAME_SIZE, the buffer size for names that LJM writes.
 const MaxNameSize = 256
@@ -14,4 +18,12 @@ func String(buffer []byte) string {
 		buffer = buffer[:end]
 	}
 	return string(buffer)
+}
+
+// IPv4 converts LJM's IPv4 number, where 0 means no address.
+func IPv4(number uint32) netip.Addr {
+	if number == 0 {
+		return netip.Addr{}
+	}
+	return netip.AddrFrom4([4]byte(binary.BigEndian.AppendUint32(nil, number)))
 }

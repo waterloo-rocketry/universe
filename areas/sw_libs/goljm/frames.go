@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
 )
 
 // Register is a Modbus address and its data type.
@@ -122,8 +124,30 @@ func (d *Device) WriteNames(names []string, values []float64) error {
 // the Values of read frames are unchanged.
 // It needs at least one frame, and each frame needs at least one value.
 func (d *Device) Addresses(frames []Frame) error {
+	c, err := toCFrames("Addresses", frames)
+	if err != nil {
+		return err
+	}
+	errorAddress := int32(noErrorAddress)
+	code := ljmEAddresses(d.handle, int32(len(frames)), &c.addresses[0], &c.types[0], &c.writes[0], &c.counts[0], &c.values[0], &errorAddress)
+	err = checkFrames(code, errorAddress)
+	if failed(err) {
+		return err
+	}
+	copyReads(frames, c.values)
+	return err
+}
+
+// cFrames holds frames as the parallel arrays LJM takes. values has each frame's
+// values in order: the values to write, or zeros as room for the values to read.
+type cFrames struct {
+	addresses, types, writes, counts []int32
+	values                           []float64
+}
+
+func toCFrames(caller string, frames []Frame) (cFrames, error) {
 	if len(frames) == 0 {
-		return errors.New("goljm: Addresses needs at least one frame")
+		return cFrames{}, fmt.Errorf("goljm: %s needs at least one frame", caller)
 	}
 	registers := make([]Register, len(frames))
 	for i, frame := range frames {
@@ -131,31 +155,22 @@ func (d *Device) Addresses(frames []Frame) error {
 	}
 	addresses, types, err := splitRegisters(registers)
 	if err != nil {
-		return err
+		return cFrames{}, err
 	}
-	writes := make([]int32, len(frames))
-	counts := make([]int32, len(frames))
-	var values []float64
+	c := cFrames{addresses: addresses, types: types, writes: make([]int32, len(frames)), counts: make([]int32, len(frames))}
 	for i, frame := range frames {
 		if len(frame.Values) == 0 || len(frame.Values) > math.MaxInt32 {
-			return fmt.Errorf("goljm: frame %d: has %d values, want 1 to %d", i, len(frame.Values), math.MaxInt32)
+			return cFrames{}, fmt.Errorf("goljm: %s: frame %d has %d values, want 1 to %d", caller, i, len(frame.Values), math.MaxInt32)
 		}
-		counts[i] = int32(len(frame.Values))
+		c.counts[i] = int32(len(frame.Values))
 		if frame.Write {
-			writes[i] = 1 // LJM_WRITE
-			values = append(values, frame.Values...)
+			c.writes[i] = cabi.WriteDirection
+			c.values = append(c.values, frame.Values...)
 		} else {
-			values = append(values, make([]float64, len(frame.Values))...)
+			c.values = append(c.values, make([]float64, len(frame.Values))...)
 		}
 	}
-	errorAddress := int32(noErrorAddress)
-	code := ljmEAddresses(d.handle, int32(len(frames)), &addresses[0], &types[0], &writes[0], &counts[0], &values[0], &errorAddress)
-	err = checkFrames(code, errorAddress)
-	if failed(err) {
-		return err
-	}
-	copyReads(frames, values)
-	return err
+	return c, nil
 }
 
 // Names is [Device.Addresses] by name (LJM_eNames). If a name is unknown, it sends nothing.

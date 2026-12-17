@@ -9,11 +9,13 @@ import (
 
 func TestSizesMatchHeader(t *testing.T) {
 	headertest.Check(t, "", map[string]any{
-		"LJM_MAX_NAME_SIZE":          cabi.MaxNameSize,
-		"LJM_LIST_ALL_SIZE":          cabi.ListAllSize,
-		"LJM_BYTES_PER_REGISTER":     cabi.BytesPerRegister,
-		"LJM_STRING_MAX_SIZE":        cabi.MaxStringLength,
-		"LJM_STRING_ALLOCATION_SIZE": cabi.StringAllocationSize,
+		"LJM_MAX_NAME_SIZE":                    cabi.MaxNameSize,
+		"LJM_LIST_ALL_SIZE":                    cabi.ListAllSize,
+		"LJM_BYTES_PER_REGISTER":               cabi.BytesPerRegister,
+		"LJM_STRING_MAX_SIZE":                  cabi.MaxStringLength,
+		"LJM_STRING_ALLOCATION_SIZE":           cabi.StringAllocationSize,
+		"LJM_DEFAULT_FEEDBACK_ALLOCATION_SIZE": cabi.DefaultFeedbackSize,
+		"LJM_WRITE":                            cabi.WriteDirection,
 	})
 }
 

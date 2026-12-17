@@ -3,14 +3,11 @@
 package goljm
 
 import (
-	"errors"
 	"fmt"
 	"math"
 	"net/netip"
-	"unsafe"
 
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
-	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/devicelist"
 )
 
 // FoundDevice is a device that a scan found. To use it, open it with [Open].
@@ -30,9 +27,9 @@ func ListAll(deviceType DeviceType, connectionType ConnectionType) ([]FoundDevic
 	if err := Load(); err != nil {
 		return nil, err
 	}
-	list := devicelist.New(cabi.ListAllSize, 0)
-	code := ljmListAll(int32(deviceType), int32(connectionType), &list.Found,
-		&list.DeviceTypes[0], &list.ConnectionTypes[0], &list.SerialNumbers[0], &list.IPAddresses[0])
+	list := newDeviceList(cabi.ListAllSize, 0)
+	code := ljmListAll(int32(deviceType), int32(connectionType), &list.found,
+		&list.deviceTypes[0], &list.connectionTypes[0], &list.serialNumbers[0], &list.ipAddresses[0])
 	return foundDevices(list, code)
 }
 
@@ -44,9 +41,9 @@ func ListAllS(deviceType, connectionType string) ([]FoundDevice, error) {
 	if err := Load(); err != nil {
 		return nil, err
 	}
-	list := devicelist.New(cabi.ListAllSize, 0)
-	code := ljmListAllS(deviceType, connectionType, &list.Found,
-		&list.DeviceTypes[0], &list.ConnectionTypes[0], &list.SerialNumbers[0], &list.IPAddresses[0])
+	list := newDeviceList(cabi.ListAllSize, 0)
+	code := ljmListAllS(deviceType, connectionType, &list.found,
+		&list.deviceTypes[0], &list.connectionTypes[0], &list.serialNumbers[0], &list.ipAddresses[0])
 	return foundDevices(list, code)
 }
 
@@ -88,35 +85,68 @@ func ListAllExtended(deviceType DeviceType, connectionType ConnectionType, queri
 	if maxFound > math.MaxInt/bytesPerDevice {
 		return nil, fmt.Errorf("goljm: ListAllExtended of %d devices reading %d bytes each is too large", maxFound, bytesPerDevice)
 	}
-	list := devicelist.New(maxFound, bytesPerDevice)
+	list := newDeviceList(maxFound, bytesPerDevice)
 	code := ljmListAllExtended(int32(deviceType), int32(connectionType), int32(len(queries)), &addresses[0], &counts[0],
-		int32(maxFound), &list.Found, &list.DeviceTypes[0], &list.ConnectionTypes[0], &list.SerialNumbers[0], &list.IPAddresses[0],
-		&list.Registers[0])
+		int32(maxFound), &list.found, &list.deviceTypes[0], &list.connectionTypes[0], &list.serialNumbers[0], &list.ipAddresses[0],
+		&list.registers[0])
 	return foundDevices(list, code)
 }
 
 // maxRegisterQuery is the size of the Modbus address space. It also prevents buffer size overflow.
 const maxRegisterQuery = math.MaxUint16 + 1
 
-// foundDevices returns devices on success or a warning, and nil on other errors.
-func foundDevices(list *devicelist.List, code int32) ([]FoundDevice, error) {
-	err := check(code)
-	var ljmError Error
-	if err != nil && !(errors.As(err, &ljmError) && ljmError.IsWarning()) {
-		return nil, err
+// deviceList holds the arrays that LJM_ListAll, LJM_ListAllS and LJM_ListAllExtended fill in.
+// Pass LJM the address of found and of each slice's first element.
+type deviceList struct {
+	found                                                    int32
+	deviceTypes, connectionTypes, serialNumbers, ipAddresses []int32
+	// registers holds bytesPerDevice bytes per device, for LJM_ListAllExtended only.
+	registers      []byte
+	bytesPerDevice int
+}
+
+// newDeviceList returns a deviceList with room for size devices. A bytesPerDevice
+// above 0 also makes room for that many register bytes per device.
+func newDeviceList(size, bytesPerDevice int) *deviceList {
+	list := &deviceList{
+		deviceTypes:     make([]int32, size),
+		connectionTypes: make([]int32, size),
+		serialNumbers:   make([]int32, size),
+		ipAddresses:     make([]int32, size),
 	}
-	found := list.Devices()
-	devices := make([]FoundDevice, len(found))
-	for i, device := range found {
+	if bytesPerDevice > 0 {
+		list.registers = make([]byte, size*bytesPerDevice)
+		list.bytesPerDevice = bytesPerDevice
+	}
+	return list
+}
+
+// devices returns the devices LJM found, in its order.
+// It doesn't trust LJM's count past the arrays LJM filled.
+func (l *deviceList) devices() []FoundDevice {
+	devices := make([]FoundDevice, min(max(int(l.found), 0), len(l.deviceTypes)))
+	for i := range devices {
 		devices[i] = FoundDevice{
-			DeviceType:     DeviceType(device.DeviceType),
-			ConnectionType: ConnectionType(device.ConnectionType),
-			SerialNumber:   int(device.SerialNumber),
-			IPAddress:      device.IPAddress,
-			Registers:      device.Registers,
+			DeviceType:     DeviceType(l.deviceTypes[i]),
+			ConnectionType: ConnectionType(l.connectionTypes[i]),
+			SerialNumber:   int(l.serialNumbers[i]),
+			IPAddress:      cabi.IPv4(uint32(l.ipAddresses[i])),
+		}
+		if l.registers != nil {
+			start, end := i*l.bytesPerDevice, (i+1)*l.bytesPerDevice
+			devices[i].Registers = l.registers[start:end:end] // capped, so an append can't overwrite the next device
 		}
 	}
-	return devices, err
+	return devices
+}
+
+// foundDevices returns devices on success or a warning, and nil on other errors.
+func foundDevices(list *deviceList, code int32) ([]FoundDevice, error) {
+	err := check(code)
+	if failed(err) {
+		return nil, err
+	}
+	return list.devices(), err
 }
 
 // SpecificIPsInfo returns a JSON report on how LJM parsed the specific IPs file,
@@ -143,22 +173,10 @@ func readInfo(get func(infoHandle *int32, info **byte) int32) (string, error) {
 	var infoHandle int32
 	var info *byte // points to memory LJM owns until CleanInfo
 	err := check(get(&infoHandle, &info))
-	report := copyCString(info)
+	report := cabi.CString(info)
 	// The handle owns the memory, not info, so clean it even when LJM left info nil.
 	if cleanErr := check(ljmCleanInfo(infoHandle)); err == nil {
 		err = cleanErr
 	}
 	return report, err
-}
-
-// copyCString copies a NUL-terminated string from memory that Go doesn't own.
-func copyCString(text *byte) string {
-	if text == nil {
-		return ""
-	}
-	length := 0
-	for *(*byte)(unsafe.Add(unsafe.Pointer(text), length)) != 0 {
-		length++
-	}
-	return string(unsafe.Slice(text, length))
 }

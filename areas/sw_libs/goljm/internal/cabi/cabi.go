@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"net/netip"
+	"unsafe"
 )
 
 // MaxNameSize is LJM_MAX_NAME_SIZE, the buffer size for names that LJM writes.
@@ -32,4 +33,17 @@ func IPv4(number uint32) netip.Addr {
 		return netip.Addr{}
 	}
 	return netip.AddrFrom4([4]byte(binary.BigEndian.AppendUint32(nil, number)))
+}
+
+// CString copies a NUL-terminated string from memory that Go doesn't own. It returns
+// "" for nil.
+func CString(text *byte) string {
+	if text == nil {
+		return ""
+	}
+	length := 0
+	for *(*byte)(unsafe.Add(unsafe.Pointer(text), length)) != 0 {
+		length++
+	}
+	return string(unsafe.Slice(text, length))
 }

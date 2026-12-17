@@ -41,7 +41,7 @@ CI fails if any function has a cyclomatic or cognitive complexity over 15.
 CI runs the lints and the tests on Linux only; `make lint` vets the macOS and Windows code.
 
 Tests that need LJM run against its simulated demo device and skip when LJM isn't installed.
-Set `GOLJM_REQUIRE_LJM=1` to make them fail instead.
+Set `GOLJM_REQUIRE_LJM=1` to make them fail instead. CI installs LJM on Linux and runs the tests this way.
 The demo device can't stream, so the stream tests replace LJM's stream calls with a fake.
 An end-to-end stream test needs a T7 on USB: run it with `GOLJM_T7=1`.
 

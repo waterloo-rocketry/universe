@@ -34,6 +34,8 @@ CI runs the lints and the tests on Linux only; `make lint` vets the macOS and Wi
 
 Tests that need LJM run against its simulated demo device and skip when LJM isn't installed.
 Set `GOLJM_REQUIRE_LJM=1` to make them fail instead.
+The demo device can't stream, so the stream tests replace LJM's stream calls with a fake.
+An end-to-end stream test needs a T7 on USB: run it with `GOLJM_T7=1`.
 
 `errors_generated.go` comes from the copy of LJM's header in `internal/ljmheader`, and
 tests check goljm's other constants against it. `make lint` fails if the generated file is out of date.

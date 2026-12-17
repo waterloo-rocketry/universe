@@ -17,6 +17,8 @@
 //
 //   - [Device.Close]: no other call can be using the Device.
 //   - [CloseAll]: no other call can be using any Device, [Open] and [OpenS] included.
+//   - Streams: call [Device.StartStream], [Device.ReadStream], [Device.StopStream] and
+//     [Device.StreamBurst] from one goroutine.
 //
 // The generate command reads the copy of LJM's header in internal/ljmheader.
 //

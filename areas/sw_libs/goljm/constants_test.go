@@ -1,0 +1,54 @@
+//go:build darwin || linux || windows
+
+package goljm_test
+
+import (
+	"testing"
+
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
+	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/headertest"
+)
+
+func TestConstantsMatchHeader(t *testing.T) {
+	tests := []struct {
+		name string
+		// prefix, if not empty, also fails the test for a header constant with it that want lacks.
+		prefix string
+		want   map[string]any
+	}{
+		{"device types", "LJM_dt", map[string]any{
+			"LJM_dtANY":     goljm.DeviceAny,
+			"LJM_dtT4":      goljm.DeviceT4,
+			"LJM_dtT7":      goljm.DeviceT7,
+			"LJM_dtT8":      goljm.DeviceT8,
+			"LJM_dtTSERIES": goljm.DeviceTSeries,
+			"LJM_dtDIGIT":   goljm.DeviceDigit,
+		}},
+		{"connection types", "LJM_ct", map[string]any{
+			"LJM_ctANY":          goljm.ConnectionAny,
+			"LJM_ctANY_TCP":      goljm.ConnectionAny,
+			"LJM_ctUSB":          goljm.ConnectionUSB,
+			"LJM_ctTCP":          goljm.ConnectionTCP,
+			"LJM_ctNETWORK_TCP":  goljm.ConnectionTCP,
+			"LJM_ctETHERNET":     goljm.ConnectionEthernet,
+			"LJM_ctETHERNET_TCP": goljm.ConnectionEthernet,
+			"LJM_ctWIFI":         goljm.ConnectionWiFi,
+			"LJM_ctWIFI_TCP":     goljm.ConnectionWiFi,
+			"LJM_ctNETWORK_UDP":  goljm.ConnectionNetworkUDP,
+			"LJM_ctETHERNET_UDP": goljm.ConnectionEthernetUDP,
+			"LJM_ctWIFI_UDP":     goljm.ConnectionWiFiUDP,
+			"LJM_ctNETWORK_ANY":  goljm.ConnectionNetworkAny,
+			"LJM_ctETHERNET_ANY": goljm.ConnectionEthernetAny,
+			"LJM_ctWIFI_ANY":     goljm.ConnectionWiFiAny,
+			"LJM_ctANY_UDP":      goljm.ConnectionAnyUDP,
+		}},
+		{"device constants", "", map[string]any{
+			"LJM_DEMO_MODE": goljm.DemoMode,
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			headertest.Check(t, test.prefix, test.want)
+		})
+	}
+}

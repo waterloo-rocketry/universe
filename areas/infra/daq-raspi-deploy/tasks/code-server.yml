@@ -1,14 +1,20 @@
 - name: Create code-server deployment directories
+  become: true
   file:
     path: "{{ item }}"
     state: directory
+    owner: "{{ daq_user }}"
+    group: "{{ daq_user }}"
     mode: "0755"
   loop:
     - "{{ code_server_deploy_dir }}"
     - "{{ code_server_deploy_dir }}/config"
 
 - name: Copy docker-compose.yml to deployment directory
+  become: true
   ansible.builtin.template:
     src: services/code-server/docker-compose.yml.j2
     dest: "{{ code_server_deploy_dir }}/docker-compose.yml"
+    owner: "{{ daq_user }}"
+    group: "{{ daq_user }}"
     mode: "0644"

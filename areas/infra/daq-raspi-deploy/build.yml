@@ -6,6 +6,10 @@
     - services/code-server/vars.yml
 
   tasks:
+    - name: DAQ user
+      ansible.builtin.include_tasks:
+        file: tasks/user.yml
+
     - name: NetworkManager
       ansible.builtin.include_tasks:
         file: tasks/networkmanager.yml
@@ -40,18 +44,22 @@
       ansible.builtin.systemd_service:
         name: NetworkManager.service
         state: restarted
+      when: not (image_build | bool)
 
     - name: Reactivate wired connection
       become: true
       ansible.builtin.command: nmcli connection up "Wired connection 1"
+      when: not (image_build | bool)
 
     - name: Restart chrony
       become: true
       ansible.builtin.systemd_service:
         name: chrony.service
         state: restarted
+      when: not (image_build | bool)
 
     # docker.service does not start until the next boot; see https://bbs.archlinux.org/viewtopic.php?id=267694
     - name: Reboot
       become: true
       ansible.builtin.reboot:
+      when: not (image_build | bool)

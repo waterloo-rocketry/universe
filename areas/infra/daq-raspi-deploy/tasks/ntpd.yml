@@ -10,6 +10,7 @@
     line: "allow 192.168.0.0/24"
     state: present
   become: true
+  notify: Restart chrony
 
 - name: Configure Chrony to broadcast localtime even offline 
   ansible.builtin.lineinfile:
@@ -17,10 +18,11 @@
     line: "local stratum 10"
     state: present
   become: true
+  notify: Restart chrony
 
-- name: Start and enable chrony 
-  ansible.builtin.service:
-    name: chronyd
-    state: restarted 
+- name: Enable chrony
+  ansible.builtin.systemd_service:
+    # chronyd.service is an alias, and systemctl refuses to enable an alias.
+    name: chrony.service
     enabled: true
   become: true

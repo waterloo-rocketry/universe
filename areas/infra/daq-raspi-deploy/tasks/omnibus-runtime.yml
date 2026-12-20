@@ -1,0 +1,42 @@
+- name: Define omnibus image list
+  ansible.builtin.set_fact:
+    omnibus_images:
+      - "{{ omnibus_globallog_image }}"
+      - "{{ omnibus_server_image }}"
+      - "{{ omnibus_ljm_image }}"
+      - "{{ omnibus_ws_bridge_image }}"
+      - "{{ omnibus_ws_server_image }}"
+      - "{{ omnibus_parsley_image }}"
+      - "{{ omnibus_daqms_image }}"
+
+- name: Start containers up in detached mode
+  community.docker.docker_compose_v2:
+    project_src: "{{ omnibus_deploy_dir }}"
+    state: present
+    remove_orphans: true
+
+- name: Get Omnibus image info
+  community.docker.docker_image_info:
+    name: "{{ item }}"
+  loop: "{{ omnibus_images }}"
+  register: omnibus_image_info
+
+- name: Ensure each omnibus image resolved locally
+  ansible.builtin.assert:
+    that:
+      - item.images | length == 1
+    fail_msg: "Expected exactly one local Docker image for {{ item.item }}, found {{ item.images | length }}"
+  loop: "{{ omnibus_image_info.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Save omnibus Docker images to disk
+  community.docker.docker_image_export:
+    name:
+      - "{{ item.images[0].Id }}"
+    path: "{{ omnibus_images_dir }}/{{ item.item | regex_replace('.+/', '') | regex_replace(':', '-') | regex_replace('@', '-') }}.tar"
+    # Archives exported by image ID have no RepoTags, which the module cannot inspect.
+    force: true
+  loop: "{{ omnibus_image_info.results }}"
+  loop_control:
+    label: "{{ item.item }}"

@@ -1,0 +1,29 @@
+# Starts the services. Needs the booted Raspberry Pi.
+- name: Start the DAQ services
+  hosts: all
+  vars_files:
+    - services/omnibus/vars.yml
+    - services/code-server/vars.yml
+
+  roles:
+    - role: artis3n.tailscale.machine
+      tags: ["tailscale"]
+      vars:
+        tailscale_up_skip: "{{ lookup('env', 'TAILSCALE_KEY') | default('', true) == '' }}"
+        # Safely pass the key if it does exist
+        tailscale_authkey: "{{ lookup('env', 'TAILSCALE_KEY') | default(omit) }}"
+
+  tasks:
+    - name: Start Docker
+      become: true
+      ansible.builtin.systemd_service:
+        name: docker.service
+        state: started
+
+    - name: Omnibus
+      ansible.builtin.include_tasks:
+        file: tasks/omnibus-runtime.yml
+
+    - name: Code Server
+      ansible.builtin.include_tasks:
+        file: tasks/code-server-runtime.yml

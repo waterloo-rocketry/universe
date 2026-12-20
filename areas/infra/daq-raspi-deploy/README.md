@@ -50,6 +50,19 @@ uv run ansible-playbook -i inventory.yml -K -k main.yml
 
 The deployment may reboot the target after a Docker package change.
 
+`main.yml` runs two playbooks in order:
+
+- `build.yml` installs packages and writes configuration and Compose files. It
+  does not need the services to run.
+- `runtime.yml` starts Docker, Tailscale, and the containers, and saves the
+  Omnibus images to disk. It needs the booted Raspberry Pi.
+
+Run `runtime.yml` alone to restart the containers without reinstalling:
+
+```sh
+uv run ansible-playbook -i inventory.yml -K -k runtime.yml
+```
+
 ## Helpers
 
 - Remove Tailscale, including its package, service, repository, and local state:

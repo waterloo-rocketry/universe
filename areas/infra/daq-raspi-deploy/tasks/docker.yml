@@ -32,15 +32,14 @@
       - containerd.io
       - docker-buildx-plugin
       - docker-compose-plugin
-  register: docker_packages
+  notify: Reboot
 
 - name: Enable docker.service
   become: true
-  service:
-    name: docker
-    state: started 
-    enabled: yes
-    
+  ansible.builtin.systemd_service:
+    name: docker.service
+    enabled: true
+
 - name: Create "docker" group
   become: true
   group:
@@ -50,10 +49,6 @@
 - name: Add user to "docker" group
   become: true
   user:
-    name: "{{ ansible_user }}"
+    name: "{{ daq_user }}"
     groups: docker
     append: yes
-
-- name: Reboot the machine to make the docker.service start # see: https://bbs.archlinux.org/viewtopic.php?id=267694
-  become: true
-  reboot:

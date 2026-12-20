@@ -63,6 +63,43 @@ Run `runtime.yml` alone to restart the containers without reinstalling:
 uv run ansible-playbook -i inventory.yml -K -k runtime.yml
 ```
 
+## Disk image
+
+`packer/daq-raspi.pkr.hcl` builds a Raspberry Pi OS image with `build.yml`
+already applied. Packer opens the image in a chroot, and Ansible configures it
+through its `community.general.chroot` connection with `image_build=true`. The
+cloud-init files are copied to the boot partition. Flash the image, boot the
+Raspberry Pi, and then run `runtime.yml` to start the services.
+
+The build runs in a container that has Packer, the
+[ARM builder plugin](https://github.com/mkaczanowski/packer-plugin-builder-arm),
+and Ansible. From this folder:
+
+```sh
+docker build --file packer/Dockerfile --tag daq-raspi-image-builder .
+docker run --rm --privileged --volume /dev:/dev --volume "$PWD:/build" daq-raspi-image-builder \
+  packer build -var-file=packer/raspios.pkrvars.hcl packer
+```
+
+The container is privileged because the builder attaches the image to loop
+devices and mounts it. The result is `daq-raspi.img`. On an x86-64 host,
+register ARM emulation once before the build:
+
+```sh
+docker run --rm --privileged tonistiigi/binfmt --install arm64
+```
+
+`packer/raspios.pkrvars.hcl` pins the Raspberry Pi OS release. When you change
+it, also check the partition table in `packer/daq-raspi.pkr.hcl`.
+
+### Releases
+
+The `DAQ Raspberry Pi image` workflow builds the image for every pull request
+that changes this folder and keeps it as a workflow artifact for 7 days.
+Publishing a GitHub release tagged `daq-raspi-deploy-vX.Y.Z` builds the image
+and attaches `daq-raspi-deploy-vX.Y.Z.img.xz` and its `.sha256` file to the
+release.
+
 ## Helpers
 
 - Remove Tailscale, including its package, service, repository, and local state:

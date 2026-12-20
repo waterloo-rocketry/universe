@@ -1,0 +1,73 @@
+name: DAQ Raspberry Pi image
+
+# Builds the image on every pull request that changes this project, and
+# attaches it to daq-raspi-deploy-v* releases.
+on:
+  pull_request:
+    paths: ["areas/infra/daq-raspi-deploy/**"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: areas/infra/daq-raspi-deploy
+
+jobs:
+  image:
+    # In the monorepo every release triggers this; only daq-raspi-deploy releases build an image.
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'daq-raspi-deploy-v')
+    # An arm64 runner runs the image's programs natively instead of through QEMU.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: write # attach the image to the release
+    env:
+      IMAGE_NAME: ${{ github.event.release.tag_name || format('daq-raspi-deploy-{0}', github.sha) }}
+      BUILDER: daq-raspi-image-builder
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the build environment
+        run: docker build --file packer/Dockerfile --tag "$BUILDER" .
+
+      - name: Check the playbooks and the Packer template
+        run: |
+          docker run --rm --volume "$PWD:/build" "$BUILDER" \
+            ansible-playbook --syntax-check --inventory inventory.yml main.yml
+          docker run --rm --volume "$PWD:/build" "$BUILDER" packer fmt -check -recursive packer
+          docker run --rm --volume "$PWD:/build" "$BUILDER" \
+            packer validate -var-file=packer/raspios.pkrvars.hcl packer
+
+      - name: Build the image
+        # The builder needs loop devices and mounts, so the container is privileged.
+        run: |
+          docker run --rm --privileged --volume /dev:/dev --volume "$PWD:/build" "$BUILDER" \
+            packer build -var-file=packer/raspios.pkrvars.hcl -var "image_path=$IMAGE_NAME.img" packer
+
+      - name: Compress the image
+        run: |
+          sudo chown "$(id -u):$(id -g)" "$IMAGE_NAME.img"
+          xz --threads=0 "$IMAGE_NAME.img"
+          sha256sum "$IMAGE_NAME.img.xz" > "$IMAGE_NAME.img.xz.sha256"
+
+      - name: Attach the image to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release upload "$IMAGE_NAME" "$IMAGE_NAME.img.xz" "$IMAGE_NAME.img.xz.sha256"
+          --repo "$GITHUB_REPOSITORY"
+
+      - name: Keep the image as a workflow artifact
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.IMAGE_NAME }}
+          path: |
+            areas/infra/daq-raspi-deploy/${{ env.IMAGE_NAME }}.img.xz
+            areas/infra/daq-raspi-deploy/${{ env.IMAGE_NAME }}.img.xz.sha256
+          retention-days: 7

@@ -8,7 +8,7 @@ import {
   type gridItem,
   type widgetConfig,
 } from '../Layout';
-import BaseComponent from './BaseComponent';
+import BaseComponent, { BaseComponentProp } from './BaseComponent';
 
 interface dashboardGridProps {
   layout: dashboardLayout;
@@ -78,7 +78,7 @@ function renderWidget(
   config: widgetConfig,
   w: number,
   h: number,
-  updateWidget: (id: string, config?: object) => void,
+  updateWidget: (id: string, config?: BaseComponentProp) => void,
   requestOverlay: (callback?: () => void) => void,
 ) {
   return (
@@ -132,7 +132,15 @@ export function DashboardGrid({
   const gridRef = useRef<HTMLDivElement>(null);
   const { numberOfCols, numberOfRows, items } = layout;
 
-  const updateWidget = (id: string, config?: object) => {
+  const getWidgetConfig = (baseComp: BaseComponentProp): widgetConfig => {
+    return {
+      kind: baseComp.componentType,
+      signalId: baseComp.channels,
+      config: baseComp.config ?? {},
+    };
+  };
+
+  const updateWidget = (id: string, config?: BaseComponentProp) => {
     if (!layout.items.find((i) => i.id == id)) {
       console.error(`Unable to find widget with ID ${id}`);
       return;
@@ -147,7 +155,7 @@ export function DashboardGrid({
       setLayout((layout) => ({
         ...layout,
         items: layout.items.map((i) =>
-          i.id == id ? { ...i, config: config } : i,
+          i.id == id ? { ...i, widgetConfig: getWidgetConfig(config) } : i,
         ),
       }));
   };

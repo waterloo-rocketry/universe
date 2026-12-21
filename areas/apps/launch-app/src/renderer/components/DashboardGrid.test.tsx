@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardGrid } from './DashboardGrid';
-import { createTelemetryState } from '../data/channel-store';
-import { MOCK_SIGNALS } from '../data/mock/fixtures';
+import { applyFrame, createTelemetryState } from '../data/channel-store';
+import { getMockFixture, MOCK_SIGNALS } from '../data/mock/fixtures';
 import { TelemetryContext } from '../data/telemetry-context';
 import type { Telemetry } from '../data/useTelemetry';
 import type { dashboardLayout } from '../Layout';
@@ -113,6 +113,76 @@ describe('DashboardGrid', () => {
 
     expect(screen.queryByTestId('widget-bar')).not.toBeInTheDocument();
     expect(screen.getByTestId('widget-list')).toBeInTheDocument();
+  });
+
+  it('updates only the selected widget type and retains its range and grid placement', () => {
+    const layout: dashboardLayout = {
+      ...LAYOUT,
+      items: [
+        {
+          ...LAYOUT.items[0],
+          widgetConfig: {
+            ...LAYOUT.items[0].widgetConfig,
+            config: { min: 10, max: 90 },
+          },
+        },
+        LAYOUT.items[1],
+      ],
+    };
+    renderGrid(layout);
+    fireEvent.contextMenu(
+      screen.getByTestId('widget-bar').querySelector('section')!,
+    );
+    fireEvent.click(screen.getByText('Change to Gauge'));
+
+    const bar = screen.getByTestId('widget-bar');
+    expect(bar.querySelector('section')).toHaveClass('widget--gauge');
+    expect(bar.querySelector('.gauge')).toBeInTheDocument();
+    expect(bar.querySelector('.gauge_circle_values')).toHaveTextContent('10');
+    expect(bar.querySelector('.gauge_circle_values')).toHaveTextContent('90');
+    expect(bar).toHaveStyle({ gridColumn: '1 / span 1' });
+    expect(
+      screen.getByTestId('widget-list').querySelector('section'),
+    ).toHaveClass('widget--progress-bar');
+    expect(screen.getByTestId('widget-list')).toHaveStyle({
+      gridColumn: '3 / span 1',
+    });
+  });
+
+  it('stores the transformed config through successive type switches', () => {
+    const state = applyFrame(
+      createTelemetryState(MOCK_SIGNALS),
+      getMockFixture(),
+    );
+    render(
+      <TelemetryContext.Provider
+        value={{ ...telemetry, state, nowMs: getMockFixture().timestampMs }}
+      >
+        <DashboardGrid layout={LAYOUT} />
+      </TelemetryContext.Provider>,
+    );
+    const widget = () => screen.getByTestId('widget-bar');
+    const switchTo = (type: string) => {
+      fireEvent.contextMenu(widget().querySelector('section')!);
+      fireEvent.click(screen.getByText(`Change to ${type}`));
+    };
+
+    switchTo('Numeric');
+    expect(widget().querySelector('section')).toHaveClass('widget--numeric');
+    expect(
+      widget().querySelector('[data-testid="numeric-value"]'),
+    ).toHaveTextContent('42 kPa');
+
+    switchTo('Progress Bar');
+    expect(widget().querySelector('section')).toHaveClass(
+      'widget--progress-bar',
+    );
+    expect(widget().querySelector('.progress-bar__fill')).toHaveStyle({
+      width: '42%',
+    });
+    expect(
+      screen.getByTestId('widget-list').querySelector('section'),
+    ).toHaveClass('widget--progress-bar');
   });
 
   it('shows a message for a channel that does not exist', () => {

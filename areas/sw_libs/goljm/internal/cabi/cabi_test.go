@@ -9,7 +9,9 @@ import (
 
 func TestSizesMatchHeader(t *testing.T) {
 	headertest.Check(t, "", map[string]any{
-		"LJM_MAX_NAME_SIZE": cabi.MaxNameSize,
+		"LJM_MAX_NAME_SIZE":      cabi.MaxNameSize,
+		"LJM_LIST_ALL_SIZE":      cabi.ListAllSize,
+		"LJM_BYTES_PER_REGISTER": cabi.BytesPerRegister,
 	})
 }
 
@@ -28,6 +30,25 @@ func TestString(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			if got := cabi.String(test.buffer); got != test.want {
 				t.Errorf("String(%q) = %q, want %q", test.buffer, got, test.want)
+			}
+		})
+	}
+}
+
+func TestCString(t *testing.T) {
+	tests := []struct {
+		name string
+		text *byte
+		want string
+	}{
+		{"text then NUL and junk", &[]byte("AIN0\x00junk")[0], "AIN0"},
+		{"NUL first", &[]byte("\x00AIN0")[0], ""},
+		{"nil", nil, ""},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := cabi.CString(test.text); got != test.want {
+				t.Errorf("CString = %q, want %q", got, test.want)
 			}
 		})
 	}

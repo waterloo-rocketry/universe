@@ -121,8 +121,8 @@ def test_rejects_unknown_key_typo():
 
 
 def test_missing_required_key_names_yaml_key_and_path():
-    with pytest.raises(RocketCANError, match=r"^root\.messages\[0\]\.id: Field required"):
-        parse_model(models.Message, {"name": "x"}, where="root.messages[0]")
+    with pytest.raises(RocketCANError, match=r"^root\.id: Field required"):
+        parse_model(models.Message, {"name": "x"})
 
 
 def test_missing_optional_keys_use_defaults():
@@ -142,9 +142,9 @@ def test_field_type_accepts_each_literal_value(value):
 def test_field_type_rejects_value_outside_options_with_path(value):
     with pytest.raises(
         RocketCANError,
-        match=r"^root\.messages\[0\]\.fields\[0\]\.type: Input should be 'ascii'",
+        match=r"^root\.type: Input should be 'ascii'",
     ):
-        parse_model(models.Field, {"name": "x", "type": value}, "root.messages[0].fields[0]")
+        parse_model(models.Field, {"name": "x", "type": value})
 
 
 # ---------------------------------------------------------------- Field or RefField
@@ -203,7 +203,7 @@ def test_yaml_paths_are_set_on_nested_objects(rocketcan_doc):
 
 
 def test_yaml_path_is_ignored_by_equality():
-    assert parse_model(models.RefField, {"ref": "ts", "index": "2"}, "a") == models.RefField(ref="ts", index=2)
+    assert parse_model(models.RefField, {"ref": "ts", "index": "2"}) == models.RefField(ref="ts", index=2)
 
 
 @pytest.mark.parametrize("key", ["yaml-path", "yaml_path", "_yaml_path"])

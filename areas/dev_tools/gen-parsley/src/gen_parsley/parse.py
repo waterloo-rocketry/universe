@@ -21,7 +21,7 @@ def load_rocketcan(path: Path | str) -> RocketCAN:
     return data
 
 
-def parse_model[T: YAMLObject](cls: type[T], raw: Any, where: str = "root") -> T:
+def parse_model[T: YAMLObject](cls: type[T], raw: Any) -> T:
     """
     build a model from raw yaml data, raising RocketCANError with the yaml path of the first problem
     """
@@ -30,13 +30,13 @@ def parse_model[T: YAMLObject](cls: type[T], raw: Any, where: str = "root") -> T
     except ValidationError as exc:
         # an unknown key is usually a typo of a missing one, so report it first
         error = min(exc.errors(), key=lambda e: e["type"] != "extra_forbidden")
-        raise RocketCANError(_error_path(where, error["loc"]), _error_message(error)) from None
-    _set_yaml_paths(result, where)
+        raise RocketCANError(_error_path(error["loc"]), _error_message(error)) from None
+    _set_yaml_paths(result, "root")
     return result
 
 
-def _error_path(where: str, loc: tuple[int | str, ...]) -> str:
-    path = where
+def _error_path(loc: tuple[int | str, ...]) -> str:
+    path = "root"
     for part in loc:
         if isinstance(part, int):
             path += f"[{part}]"

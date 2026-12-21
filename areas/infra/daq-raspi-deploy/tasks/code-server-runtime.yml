@@ -1,0 +1,5 @@
+- name: Start containers up
+  community.docker.docker_compose_v2:
+    project_src: "{{ code_server_deploy_dir }}"
+    state: present
+    remove_orphans: true

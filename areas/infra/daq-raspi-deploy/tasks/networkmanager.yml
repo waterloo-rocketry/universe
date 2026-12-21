@@ -8,12 +8,10 @@
     masked: true
   ignore_errors: true
 
-# Enable and start NetworkManager
-- name: Enable and start NetworkManager
+- name: Enable NetworkManager
   become: true
-  ansible.builtin.systemd:
-    name: NetworkManager
-    state: started
+  ansible.builtin.systemd_service:
+    name: NetworkManager.service
     enabled: true
 
 # Disable captive portal detection for headless operation
@@ -32,14 +30,7 @@
       [connectivity]
       enabled=false
     mode: "0644"
-  register: nm_config
-
-- name: Restart NetworkManager after configuration change
-  become: true
-  ansible.builtin.systemd:
-    name: NetworkManager
-    state: restarted
-  when: nm_config.changed
+  notify: Restart NetworkManager
 
 # Configure wired ethernet connection (DHCP, auto-reconnect)
 - name: Configure wired ethernet connection
@@ -52,23 +43,8 @@
     autoconnect_retries: 0
     route_metric4: 650
     route_metric6: 650
-  register: nm_wired_config
-
-# Cycle the wired connection so config changes actually take effect
-- name: Bring down Wired connection 1
-  become: true
-  community.general.nmcli:
-    conn_name: "Wired connection 1"
-    state: down
-  when: nm_wired_config.changed
-  ignore_errors: true
-
-- name: Bring up Wired connection 1
-  become: true
-  community.general.nmcli:
-    conn_name: "Wired connection 1"
-    state: up
-  when: nm_wired_config.changed
+  # Reactivating applies the changed settings to the running connection.
+  notify: Reactivate wired connection
 
 # Configure WiFi connection to UniversityOfWaterloo (open, no password)
 - name: Configure WiFi connection to UniversityOfWaterloo

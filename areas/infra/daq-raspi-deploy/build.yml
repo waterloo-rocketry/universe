@@ -1,0 +1,57 @@
+# Installs and configures everything that does not need the services running.
+- name: Install and configure the DAQ system
+  hosts: all
+  vars_files:
+    - services/omnibus/vars.yml
+    - services/code-server/vars.yml
+
+  tasks:
+    - name: NetworkManager
+      ansible.builtin.include_tasks:
+        file: tasks/networkmanager.yml
+
+    - name: Initial setup
+      ansible.builtin.include_tasks:
+        file: tasks/initial_setup.yml
+
+    - name: NTP Server
+      ansible.builtin.include_tasks:
+        file: tasks/ntpd.yml
+
+    - name: GIT
+      ansible.builtin.include_tasks:
+        file: tasks/git.yml
+
+    - name: Docker
+      ansible.builtin.include_tasks:
+        file: tasks/docker.yml
+
+    - name: Omnibus
+      ansible.builtin.include_tasks:
+        file: tasks/omnibus.yml
+
+    - name: Code Server
+      ansible.builtin.include_tasks:
+        file: tasks/code-server.yml
+
+  handlers:
+    - name: Restart NetworkManager
+      become: true
+      ansible.builtin.systemd_service:
+        name: NetworkManager.service
+        state: restarted
+
+    - name: Reactivate wired connection
+      become: true
+      ansible.builtin.command: nmcli connection up "Wired connection 1"
+
+    - name: Restart chrony
+      become: true
+      ansible.builtin.systemd_service:
+        name: chrony.service
+        state: restarted
+
+    # docker.service does not start until the next boot; see https://bbs.archlinux.org/viewtopic.php?id=267694
+    - name: Reboot
+      become: true
+      ansible.builtin.reboot:

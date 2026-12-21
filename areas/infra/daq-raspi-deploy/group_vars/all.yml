@@ -1,0 +1,7 @@
+daq_user: "{{ ansible_user }}"
+daq_home: "/home/{{ daq_user }}"
+omnibus_deploy_dir: "{{ daq_home }}/omnibus-deploy"
+omnibus_images_dir: "{{ daq_home }}/omnibus-images"
+code_server_deploy_dir: "{{ daq_home }}/code-server-deploy"
+git_user_email: "contact@waterloorocketry.com"
+git_user_name: "Waterloo Rocketry"

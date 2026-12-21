@@ -1,5 +1,5 @@
 {
-    "name": "@waterloorocketry/parsley-ts",
+    "name": "@waterloorocketry/tsparsley",
     "public": true,
     "version": "0.1.0",
     "description": "Parsley but in TypeScript",

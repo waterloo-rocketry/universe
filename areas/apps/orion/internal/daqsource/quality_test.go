@@ -69,10 +69,11 @@ func TestFillSeries(t *testing.T) {
 	}
 
 	tests := []struct {
-		name       string
-		input      input
-		want       Problems
-		wantValues []float64
+		name         string
+		input        input
+		want         Problems
+		wantValues   []float64
+		wantVoltages []float64
 	}{
 		{
 			name: "all fine, no problems",
@@ -81,8 +82,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{5.0, 5.1, 5.2, 5.0, 5.1, 5.0, 5.2},
 				skipped:  []bool{false, false, false, false, false, false, false},
 			},
-			want:       nil,
-			wantValues: []float64{1125.0, 1150.0, 1175.0, 1125.0, 1150.0, 1125.0, 1175.0},
+			want:         nil,
+			wantValues:   []float64{1125.0, 1150.0, 1175.0, 1125.0, 1150.0, 1125.0, 1175.0},
+			wantVoltages: []float64{5.0, 5.1, 5.2, 5.0, 5.1, 5.0, 5.2},
 		},
 		{
 			name: "consecutive skipped scans",
@@ -91,8 +93,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{5.0, 5.0, 0, 0, 0, 5.0, 5.0},
 				skipped:  []bool{false, false, true, true, true, false, false},
 			},
-			want:       Problems{{SKIPPED_SCAN, 2, 3}},
-			wantValues: []float64{1125.0, 1125.0, nan, nan, nan, 1125.0, 1125.0},
+			want:         Problems{{SKIPPED_SCAN, 2, 3}},
+			wantValues:   []float64{1125.0, 1125.0, nan, nan, nan, 1125.0, 1125.0},
+			wantVoltages: []float64{5.0, 5.0, nan, nan, nan, 5.0, 5.0},
 		},
 		{
 			name: "no calibrated value at the end",
@@ -101,8 +104,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{2.5, 2.5, 2.5, 2.5, 2.5, 0, 0},
 				skipped:  []bool{false, false, false, false, false, false, false},
 			},
-			want:       Problems{{NO_CALIBRATED_VALUE, 5, 2}},
-			wantValues: []float64{0, 0, 0, 0, 0, nan, nan},
+			want:         Problems{{NO_CALIBRATED_VALUE, 5, 2}},
+			wantValues:   []float64{0, 0, 0, 0, 0, nan, nan},
+			wantVoltages: []float64{2.5, 2.5, 2.5, 2.5, 2.5, 0, 0},
 		},
 		{
 			name: "consecutive out of range",
@@ -111,8 +115,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{5.0, 6.9, 6.904, 5.0, 5.0, 5.0, 5.0}, // 6.9 -> 1600, 6.904 -> 1601
 				skipped:  []bool{false, false, false, false, false, false, false},
 			},
-			want:       Problems{{OUT_OF_RANGE, 1, 2}},
-			wantValues: []float64{1125.0, 1600.0, 1601.0, 1125.0, 1125.0, 1125.0, 1125.0},
+			want:         Problems{{OUT_OF_RANGE, 1, 2}},
+			wantValues:   []float64{1125.0, 1600.0, 1601.0, 1125.0, 1125.0, 1125.0, 1125.0},
+			wantVoltages: []float64{5.0, 6.9, 6.904, 5.0, 5.0, 5.0, 5.0},
 		},
 		{
 			name: "skipped then out of range are separate ranges",
@@ -121,8 +126,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{0, 6.9, 5.0, 5.0, 5.0, 5.0, 5.0},
 				skipped:  []bool{true, false, false, false, false, false, false},
 			},
-			want:       Problems{{SKIPPED_SCAN, 0, 1}, {OUT_OF_RANGE, 1, 1}},
-			wantValues: []float64{nan, 1600.0, 1125.0, 1125.0, 1125.0, 1125.0, 1125.0},
+			want:         Problems{{SKIPPED_SCAN, 0, 1}, {OUT_OF_RANGE, 1, 1}},
+			wantValues:   []float64{nan, 1600.0, 1125.0, 1125.0, 1125.0, 1125.0, 1125.0},
+			wantVoltages: []float64{nan, 6.9, 5.0, 5.0, 5.0, 5.0, 5.0},
 		},
 		{
 			name: "non-consecutive out of range are two ranges",
@@ -131,8 +137,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{5.0, 6.9, 5.0, 6.9, 5.0, 5.0, 5.0},
 				skipped:  []bool{false, false, false, false, false, false, false},
 			},
-			want:       Problems{{OUT_OF_RANGE, 1, 1}, {OUT_OF_RANGE, 3, 1}},
-			wantValues: []float64{1125.0, 1600.0, 1125.0, 1600.0, 1125.0, 1125.0, 1125.0},
+			want:         Problems{{OUT_OF_RANGE, 1, 1}, {OUT_OF_RANGE, 3, 1}},
+			wantValues:   []float64{1125.0, 1600.0, 1125.0, 1600.0, 1125.0, 1125.0, 1125.0},
+			wantVoltages: []float64{5.0, 6.9, 5.0, 6.9, 5.0, 5.0, 5.0},
 		},
 		{
 			name: "spanning batches: first batch ends with no value",
@@ -141,8 +148,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{2.5, 2.5, 2.5, 2.5, 2.5, 0, 0},
 				skipped:  []bool{false, false, false, false, false, false, false},
 			},
-			want:       Problems{{NO_CALIBRATED_VALUE, 5, 2}},
-			wantValues: []float64{0, 0, 0, 0, 0, nan, nan},
+			want:         Problems{{NO_CALIBRATED_VALUE, 5, 2}},
+			wantValues:   []float64{0, 0, 0, 0, 0, nan, nan},
+			wantVoltages: []float64{2.5, 2.5, 2.5, 2.5, 2.5, 0, 0},
 		},
 		{
 			name: "spanning batches: next batch starts a new range",
@@ -151,8 +159,9 @@ func TestFillSeries(t *testing.T) {
 				readings: []float64{0, 0, 0, 0, 2.5, 2.5, 2.5},
 				skipped:  []bool{false, false, false, false, false, false, false},
 			},
-			want:       Problems{{NO_CALIBRATED_VALUE, 0, 4}},
-			wantValues: []float64{nan, nan, nan, nan, 0, 0, 0},
+			want:         Problems{{NO_CALIBRATED_VALUE, 0, 4}},
+			wantValues:   []float64{nan, nan, nan, nan, 0, 0, 0},
+			wantVoltages: []float64{0, 0, 0, 0, 2.5, 2.5, 2.5},
 		},
 	}
 	for _, tt := range tests {
@@ -175,6 +184,16 @@ func TestFillSeries(t *testing.T) {
 					if g != w {
 						t.Errorf("Values[%d] = %v, want %v", i, g, w)
 					}
+				}
+			}
+			for i, w := range tt.wantVoltages {
+				g := got.VoltageReadings[i]
+				if math.IsNaN(w) {
+					if !math.IsNaN(g) {
+						t.Errorf("VoltageReadings[%d] = %v, want NaN", i, g)
+					}
+				} else if g != w {
+					t.Errorf("VoltageReadings[%d] = %v, want %v", i, g, w)
 				}
 			}
 			if !reflect.DeepEqual(got.Problems, tt.want) {
@@ -239,6 +258,11 @@ func TestCoverNaNs(t *testing.T) {
 			for i, v := range got.Values {
 				if math.IsNaN(v) && !covered[i] {
 					t.Errorf("Values[%d] is NaN but not covered by problem", i)
+				}
+			}
+			for i, v := range got.VoltageReadings {
+				if math.IsNaN(v) && !covered[i] {
+					t.Errorf("VoltageReadings[%d] is NaN but not covered by problem", i)
 				}
 			}
 		})

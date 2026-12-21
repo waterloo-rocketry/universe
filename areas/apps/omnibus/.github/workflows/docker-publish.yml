@@ -3,11 +3,11 @@ on:
   push:
     branches:
       - main
-    paths: ["areas/apps/omnibus/**"]
+    paths: ["areas/apps/omnibus/**", "areas/sw_libs/parsley/**"]
   pull_request:
     branches:
       - main
-    paths: ["areas/apps/omnibus/**"]
+    paths: ["areas/apps/omnibus/**", "areas/sw_libs/parsley/**"]
 env:
   REGISTRY: ghcr.io
 
@@ -62,11 +62,16 @@ jobs:
         uses: docker/metadata-action@v5.10.0
         with:
           images: ${{ matrix.image }}
+          # universe- prefix so these cant be mixed up with tags the old omnibus repo pushed
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr,prefix=universe-pr-
+            type=sha,prefix=universe-sha-,enable=${{ github.event_name == 'push' }}
 
       - name: Build and push Docker images
         uses: docker/build-push-action@v6.18.0
         with:
-          context: areas/apps/omnibus
+          context: .   # the repo root, so the build can see areas/sw_libs/parsley
           platforms: linux/amd64,linux/arm64
           file: ${{ matrix.dockerfile }}
           push: true

@@ -1,6 +1,9 @@
 package daqsource
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // Add records a problem at scan i. It extends the last range if it's the same problem
 // on the next scan
@@ -20,7 +23,7 @@ func (p *Problems) Add(problem Problem, i int) {
 // in the data
 func fillSeries(ch Channel, readings []float64, skipped []bool) Series {
 	// readings input is copied rather than mutated in place in case the input is used again
-	s := Series{ChannelID: ch.ChannelID, VoltageReadings: append([]float64(nil), readings...), Values: make([]float64, len(readings))}
+	s := Series{ChannelID: ch.ChannelID, VoltageReadings: slices.Clone(readings), Values: make([]float64, len(readings))}
 	for i, v := range readings {
 		if skipped[i] {
 			s.Values[i], s.VoltageReadings[i] = math.NaN(), math.NaN()

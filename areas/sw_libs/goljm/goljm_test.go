@@ -9,8 +9,11 @@ import (
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm"
 )
 
-func TestLoadInstalledLibrary(t *testing.T) {
-	requireLJM(t)
+func TestLoadTwice(t *testing.T) {
+	requireLJM(t) // the first Load
+	if err := goljm.Load(); err != nil {
+		t.Errorf("second Load: %v", err)
+	}
 }
 
 // requireLJM skips the test when LJM isn't installed. Set GOLJM_REQUIRE_LJM=1 to fail instead.

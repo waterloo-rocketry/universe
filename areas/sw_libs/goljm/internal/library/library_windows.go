@@ -17,3 +17,8 @@ func open(name string) (uintptr, error) {
 	}
 	return dll.Handle(), nil
 }
+
+// Symbol returns the address of the function name in an opened library.
+func Symbol(library uintptr, name string) (uintptr, error) {
+	return windows.GetProcAddress(windows.Handle(library), name)
+}

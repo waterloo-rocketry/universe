@@ -198,6 +198,15 @@ func TestApplyNaN(t *testing.T) {
 	}
 }
 
+// TestRAtRinf covers the thermistor case when R is at r_inf, which should
+// not return a valid value
+func TestRAtRinf(t *testing.T) {
+	c := NewThermistor(5, 10000, 3434, 10000)
+	if got, ok := c.Apply(2.5); ok {
+		t.Errorf("R at Rinf: got (%v, true), want no value", got)
+	}
+}
+
 // TestFromConfig covers FromConfig for each variant: the returned calibration
 // must carry the config's parameters, checked through Unit and Apply
 func TestFromConfig(t *testing.T) {

@@ -45,6 +45,15 @@ func TestConstantsMatchHeader(t *testing.T) {
 		{"device constants", "", map[string]any{
 			"LJM_DEMO_MODE": goljm.DemoMode,
 		}},
+		{"data types", "", map[string]any{
+			"LJM_UINT16":               goljm.TypeUint16,
+			"LJM_UINT32":               goljm.TypeUint32,
+			"LJM_INT32":                goljm.TypeInt32,
+			"LJM_FLOAT32":              goljm.TypeFloat32,
+			"LJM_STRING":               goljm.TypeString,
+			"LJM_BYTE":                 goljm.TypeByte,
+			"LJM_INVALID_NAME_ADDRESS": goljm.TypeInvalid,
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

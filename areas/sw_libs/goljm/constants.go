@@ -43,3 +43,20 @@ const (
 	// DemoMode opens a simulated device, for testing without hardware.
 	DemoMode = "-2"
 )
+
+// DataType is the type of a Modbus register value (LJM_UINT16 and so on).
+type DataType int32
+
+// Data types.
+const (
+	TypeUint16  DataType = 0
+	TypeUint32  DataType = 1
+	TypeInt32   DataType = 2
+	TypeFloat32 DataType = 3
+	// TypeString is like TypeByte, but LJM adds a NUL terminator.
+	TypeString DataType = 98
+	// TypeByte is raw bytes, with no byte-order conversion.
+	TypeByte DataType = 99
+	// TypeInvalid marks an address that LJM doesn't know (LJM_INVALID_NAME_ADDRESS).
+	TypeInvalid DataType = -1
+)

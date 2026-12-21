@@ -43,6 +43,12 @@ var (
 	ljmEReadAddressString     func(handle, address int32, text *byte) int32
 	ljmEWriteNameString       func(handle int32, name, text string) int32
 	ljmEWriteAddressString    func(handle, address int32, text string) int32
+
+	ljmEStreamStart                    func(handle, scansPerRead, numAddresses int32, scanList *int32, scanRate *float64) int32
+	ljmEStreamRead                     func(handle int32, data *float64, deviceScanBacklog, ljmScanBacklog *int32) int32
+	ljmEStreamStop                     func(handle int32) int32
+	ljmStreamBurst                     func(handle, numAddresses int32, scanList *int32, scanRate *float64, numScans uint32, data *float64) int32
+	ljmGetStreamTCPReceiveBufferStatus func(handle int32, receiveBufferBytesSize, receiveBufferBytesBacklog *uint32) int32
 )
 
 var functions = []struct {
@@ -83,4 +89,9 @@ var functions = []struct {
 	{&ljmEReadAddressString, "LJM_eReadAddressString"},
 	{&ljmEWriteNameString, "LJM_eWriteNameString"},
 	{&ljmEWriteAddressString, "LJM_eWriteAddressString"},
+	{&ljmEStreamStart, "LJM_eStreamStart"},
+	{&ljmEStreamRead, "LJM_eStreamRead"},
+	{&ljmEStreamStop, "LJM_eStreamStop"},
+	{&ljmStreamBurst, "LJM_StreamBurst"},
+	{&ljmGetStreamTCPReceiveBufferStatus, "LJM_GetStreamTCPReceiveBufferStatus"},
 }

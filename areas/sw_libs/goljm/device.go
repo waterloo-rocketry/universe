@@ -5,6 +5,7 @@ package goljm
 import (
 	"net/netip"
 	"sync"
+	"sync/atomic"
 
 	"github.com/waterloo-rocketry/universe/areas/sw_libs/goljm/internal/cabi"
 )
@@ -15,10 +16,17 @@ const closedHandle = -1
 // Device is an open connection to a LabJack device. Get one from [Open] or [OpenS].
 // The zero Device is not a valid connection.
 //
-// A Device is safe for concurrent use, except for [Device.Close].
+// A Device is safe for concurrent use, except for [Device.Close] and the stream methods.
 // See Concurrency in the package documentation.
 type Device struct {
 	handle int32
+
+	// streamMutex stops StartStream from resizing the stream during a read (buffer overrun).
+	// StopStream and Close don't take it, so they never wait for a read.
+	streamMutex sync.Mutex
+	// streamValuesPerRead is the buffer size that eStreamRead needs. StopStream keeps it,
+	// because LJM's data stays readable. 0 means that the size is unknown.
+	streamValuesPerRead atomic.Int64
 }
 
 // OpenS opens a device (LJM_OpenS). The arguments are not case-sensitive.
@@ -96,11 +104,15 @@ func (d *Device) Info() (HandleInfo, error) {
 //
 // Close is not safe to call while another call uses d. LJM can give the same handle
 // number to a later Open.
+//
+// Close does not stop a stream. Call [Device.StopStream] first, or the device can
+// reject the next stream with STREAM_IS_ACTIVE.
 func (d *Device) Close() error {
 	err := check(ljmClose(d.handle))
 	if failed(err) {
 		return err
 	}
+	d.streamValuesPerRead.Store(0)
 	// On a warning LJM still closed the device, so d must not reach the next one to get its handle.
 	d.handle = closedHandle
 	untrack(d)
@@ -109,6 +121,7 @@ func (d *Device) Close() error {
 
 // CloseAll closes all devices that this process opened (LJM_CloseAll).
 // Their later calls return [ErrDeviceNotOpen], even if CloseAll returns an error.
+// Like [Device.Close], it does not stop streams.
 //
 // CloseAll is not safe to call while another call uses a Device, or while [Open] or [OpenS] runs.
 func CloseAll() error {
@@ -122,6 +135,7 @@ func CloseAll() error {
 	err := check(ljmCloseAll())
 	// Even if LJM failed: a later Open can reuse a handle number.
 	for d := range devices {
+		d.streamValuesPerRead.Store(0)
 		d.handle = closedHandle
 	}
 	return err

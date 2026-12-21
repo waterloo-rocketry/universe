@@ -54,6 +54,10 @@ func TestConstantsMatchHeader(t *testing.T) {
 			"LJM_BYTE":                 goljm.TypeByte,
 			"LJM_INVALID_NAME_ADDRESS": goljm.TypeInvalid,
 		}},
+		{"stream markers", "", map[string]any{
+			"LJM_DUMMY_VALUE":   goljm.DummyValue,
+			"LJM_SCAN_NOT_READ": goljm.ScanNotRead,
+		}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -6,8 +6,9 @@ readme = "README.md"
 authors = [
     { name = "Waterloo Rocketry", email = "contact@waterloorocketry.com" }
 ]
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
+    "pydantic>=2.11",
     "strictyaml>=1.7.3",
 ]
 

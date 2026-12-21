@@ -30,6 +30,19 @@ var (
 	ljmEReadAddresses  func(handle, numFrames int32, addresses, dataTypes *int32, values *float64, errorAddress *int32) int32
 	ljmEWriteAddresses func(handle, numFrames int32, addresses, dataTypes *int32, values *float64, errorAddress *int32) int32
 	ljmEAddresses      func(handle, numFrames int32, addresses, dataTypes, writes, numValues *int32, values *float64, errorAddress *int32) int32
+
+	ljmEReadAddressArray      func(handle, address, dataType, numValues int32, values *float64, errorAddress *int32) int32
+	ljmEReadNameArray         func(handle int32, name string, numValues int32, values *float64, errorAddress *int32) int32
+	ljmEWriteAddressArray     func(handle, address, dataType, numValues int32, values *float64, errorAddress *int32) int32
+	ljmEWriteNameArray        func(handle int32, name string, numValues int32, values *float64, errorAddress *int32) int32
+	ljmEReadAddressByteArray  func(handle, address, numBytes int32, bytes *byte, errorAddress *int32) int32
+	ljmEReadNameByteArray     func(handle int32, name string, numBytes int32, bytes *byte, errorAddress *int32) int32
+	ljmEWriteAddressByteArray func(handle, address, numBytes int32, bytes *byte, errorAddress *int32) int32
+	ljmEWriteNameByteArray    func(handle int32, name string, numBytes int32, bytes *byte, errorAddress *int32) int32
+	ljmEReadNameString        func(handle int32, name string, text *byte) int32
+	ljmEReadAddressString     func(handle, address int32, text *byte) int32
+	ljmEWriteNameString       func(handle int32, name, text string) int32
+	ljmEWriteAddressString    func(handle, address int32, text string) int32
 )
 
 var functions = []struct {
@@ -58,4 +71,16 @@ var functions = []struct {
 	{&ljmEReadAddresses, "LJM_eReadAddresses"},
 	{&ljmEWriteAddresses, "LJM_eWriteAddresses"},
 	{&ljmEAddresses, "LJM_eAddresses"},
+	{&ljmEReadAddressArray, "LJM_eReadAddressArray"},
+	{&ljmEReadNameArray, "LJM_eReadNameArray"},
+	{&ljmEWriteAddressArray, "LJM_eWriteAddressArray"},
+	{&ljmEWriteNameArray, "LJM_eWriteNameArray"},
+	{&ljmEReadAddressByteArray, "LJM_eReadAddressByteArray"},
+	{&ljmEReadNameByteArray, "LJM_eReadNameByteArray"},
+	{&ljmEWriteAddressByteArray, "LJM_eWriteAddressByteArray"},
+	{&ljmEWriteNameByteArray, "LJM_eWriteNameByteArray"},
+	{&ljmEReadNameString, "LJM_eReadNameString"},
+	{&ljmEReadAddressString, "LJM_eReadAddressString"},
+	{&ljmEWriteNameString, "LJM_eWriteNameString"},
+	{&ljmEWriteAddressString, "LJM_eWriteAddressString"},
 }

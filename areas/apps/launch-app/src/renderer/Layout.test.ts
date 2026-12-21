@@ -39,6 +39,7 @@ function makeLayout(): dashboardLayout {
         widgetConfig: WIDGET,
       },
     ],
+    hidden: [],
   };
 }
 
@@ -154,6 +155,7 @@ describe('moveItem', () => {
         ...area(x, y, 1, 1),
         widgetConfig: WIDGET,
       })),
+      hidden: [],
     };
   }
   const where = (layout: dashboardLayout | null, id: string) => {

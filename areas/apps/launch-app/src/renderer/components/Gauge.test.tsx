@@ -54,6 +54,7 @@ function renderGauge(channel: ChannelState, min = 0, max = 100) {
         config={{ min, max }}
         updateConfig={() => {}}
         requestOverlay={() => {}}
+        hide={() => {}}
       />
     </TelemetryProvider>,
   );

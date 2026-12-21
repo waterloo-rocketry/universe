@@ -13,7 +13,7 @@ const (
 	Lbf    Unit = "lbf"
 	Kg     Unit = "kg"
 	N      Unit = "N"
-	DegC   Unit = "°C"
+	DegC   Unit = "degC"
 	Volt   Unit = "V"
 	MiVolt Unit = "mV"
 	Amp    Unit = "A"

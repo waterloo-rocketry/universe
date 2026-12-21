@@ -71,3 +71,27 @@ You can also include parsley as a submodule in your project with ```git submodul
 1. Run `uv sync`
 2. Source virtual environment in `.venv`
 3. To build, run `uv build`
+
+## Golden Parsley fixtures
+
+`generate_fixtures.py` is a one-time migration check. It runs frames through
+this Python Parsley and writes `areas/sw_libs/parsley-go/fixtures/frames.json`,
+which parsley-go's tests decode and compare against. The fixtures are
+committed, so Go CI doesn't need Python.
+
+To regenerate them, check out
+[rocketcan](https://github.com/waterloo-rocketry/rocketcan) (the committed
+fixtures were made from commit `0d64a3e`), then run from
+`areas/sw_libs/parsley`:
+
+```sh
+uv run python generate_fixtures.py --yaml /path/to/rocketcan/rocketcan.yaml
+```
+
+The script renames Python's fields, board instances and enum values to the
+names in `rocketcan.yaml`. It fails if a Python field has no mapping, or if a
+Python field's bit length differs from the yaml's width.
+
+Where Python and the yaml disagree, the entry has a `"divergence"` note and
+its expected value follows the yaml. **Go wins on divergences:** fix Go only
+when it disagrees with a non-divergence entry.

@@ -46,6 +46,7 @@ dev = [
     "pycodestyle",
     "pytest",
     "pytest-cov>=7.0.0",
+    "strictyaml>=1.7.3",
 ]
 
 [project.urls]

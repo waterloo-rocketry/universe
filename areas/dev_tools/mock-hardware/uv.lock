@@ -126,6 +126,7 @@ dev = [
     { name = "pycodestyle" },
     { name = "pytest" },
     { name = "pytest-cov", specifier = ">=7.0.0" },
+    { name = "strictyaml", specifier = ">=1.7.3" },
 ]
 
 [[package]]

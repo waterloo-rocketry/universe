@@ -2,8 +2,9 @@ package daqsource
 
 // Channel is one enabled DAQ input. Config parsing builds these from enabled
 // [[source.channel]] blocks, in config order, so a channel's position in a []Channel
-// is its scan index. Only Input and ChannelID are used so far (by #163's scan plan), and
-// the rest are kept for the future issues
+// is its scan index. Input is used by the scan plan (#163); ChannelID, Calibration
+// and Range are used by fillSeries (#166). Index, DeviceID and InputRangeV are not
+// read yet and are kept for future issues.
 type Channel struct {
 	Input       string      // LJM input name (e.g. "AIN0")
 	Index       int         // position in the scan list (channel j); set by config parsing
@@ -45,4 +46,5 @@ type Series struct {
 	VoltageReadings []float64
 	Values          []float64
 	Problems        Problems
+	Quality         Quality
 }

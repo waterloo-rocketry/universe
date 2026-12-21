@@ -21,6 +21,7 @@ from .device import (
     unmount_disk,
 )
 from .export import corrupt_runs, export
+from .importer import import_file
 from .wipe import find_leftovers, make_plan, write_zeros
 
 
@@ -62,6 +63,17 @@ def main(argv: list[str] | None = None) -> int:
         "--confirm", metavar="DISK",
         help="skip the prompt by giving the disk name (e.g. disk4) again")
 
+    import_cmd = commands.add_parser(
+        "import", help="append a file to a card image")
+    import_cmd.add_argument("source", help="a file named like 00001.TXT")
+    import_cmd.add_argument(
+        "target", help="a card image file (real cards are not supported yet)")
+    import_cmd.add_argument(
+        "--format", help="format YAML file (default: built-in placeholders)")
+    import_cmd.add_argument(
+        "--confirm", metavar="NAME",
+        help="skip the prompt by giving the image's file name")
+
     commands.add_parser(
         "default-format", help="print the built-in format file")
 
@@ -74,6 +86,8 @@ def main(argv: list[str] | None = None) -> int:
             return _list()
         if args.command == "format":
             return _format(args)
+        if args.command == "import":
+            return _import(args)
         return _export(args)
     except (ConfigError, DeviceError, OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
@@ -196,6 +210,28 @@ def _format(args: argparse.Namespace) -> int:
               f"write-protected.")
         return 1
     print(f"Done. All {plan.slots:,} slots are blank and ready for logging.")
+    return 0
+
+
+def _import(args: argparse.Namespace) -> int:
+    config = load_config(args.format)
+    if not os.path.isfile(args.target):
+        raise ValueError(
+            f"{args.target} is not an image file; importing to a real card "
+            f"is not supported yet")
+    name = os.path.basename(args.target)
+    answer = args.confirm
+    if answer is None:
+        print(f"This writes to {args.target}.")
+        answer = input(f"Type {name} to continue: ").strip()
+    if answer != name:
+        print("Not confirmed; nothing was written.")
+        return 1
+
+    with open(args.target, "r+b") as card:
+        first, count = import_file(card, args.source, config)
+    print(f"Wrote {count} chunk{'' if count == 1 else 's'} "
+          f"starting at slot {first}.")
     return 0
 
 

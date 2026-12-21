@@ -2,6 +2,7 @@ import io
 
 import pytest
 
+from sd_card_tool.cli import main
 from sd_card_tool.config import load_config
 from sd_card_tool.export import export
 from sd_card_tool.importer import import_file, parse_filename
@@ -73,3 +74,19 @@ def test_rejects_file_that_does_not_fit(tmp_path):
     with pytest.raises(ValueError):
         import_file(card, path, CONFIG)
     assert card.getvalue() == bytes(CONFIG.slot_size)
+
+
+@pytest.mark.parametrize("answer, code", [("card.img", 0), ("no", 1)])
+def test_cli_import_needs_confirmation(tmp_path, answer, code):
+    card = make_file(tmp_path, "card.img", bytes(CONFIG.slot_size * 2))
+    source = make_file(tmp_path, "00001.TXT", b"hello")
+    args = ["import", str(source), str(card), "--confirm", answer]
+    assert main(args) == code
+    written = card.read_bytes() != bytes(CONFIG.slot_size * 2)
+    assert written == (code == 0)
+
+
+def test_cli_import_refuses_a_missing_target(tmp_path, capsys):
+    source = make_file(tmp_path, "00001.TXT", b"hello")
+    assert main(["import", str(source), "disk4"]) == 1
+    assert "not supported yet" in capsys.readouterr().err

@@ -1,0 +1,13 @@
+[connection]
+id=Wired connection 1
+type=ethernet
+autoconnect=true
+autoconnect-retries=0
+
+[ipv4]
+method=auto
+route-metric=650
+
+[ipv6]
+method=auto
+route-metric=650

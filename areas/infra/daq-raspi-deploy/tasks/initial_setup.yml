@@ -15,4 +15,6 @@
       - neovim
 
 - name: Install `uv`
+  become: true
+  become_user: "{{ daq_user }}"
   shell: curl -LsSf https://astral.sh/uv/install.sh | sh

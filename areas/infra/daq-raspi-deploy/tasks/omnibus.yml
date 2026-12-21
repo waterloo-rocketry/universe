@@ -1,7 +1,10 @@
 - name: Create omnibus deployment directories
+  become: true
   file:
     path: "{{ item }}"
     state: directory
+    owner: "{{ daq_user }}"
+    group: "{{ daq_user }}"
     mode: "0755"
   loop:
     - "{{ omnibus_deploy_dir }}"
@@ -10,13 +13,19 @@
     - "{{ omnibus_images_dir }}"
 
 - name: Copy docker-compose.yml to deployment directory
+  become: true
   ansible.builtin.template:
     src: services/omnibus/docker-compose.yml.j2
     dest: "{{ omnibus_deploy_dir }}/docker-compose.yml"
+    owner: "{{ daq_user }}"
+    group: "{{ daq_user }}"
     mode: "0644"
 
 - name: Copy config.py.example to config directory
+  become: true
   ansible.builtin.copy:
     src: services/omnibus/config.py
     dest: "{{ omnibus_deploy_dir }}/config/config.py.example"
+    owner: "{{ daq_user }}"
+    group: "{{ daq_user }}"
     mode: "0644"

@@ -1,9 +1,8 @@
 # Disable competing network managers
-- name: Stop and disable dhcpcd
+- name: Disable dhcpcd
   become: true
-  ansible.builtin.systemd:
-    name: dhcpcd
-    state: stopped
+  ansible.builtin.systemd_service:
+    name: dhcpcd.service
     enabled: false
     masked: true
   ignore_errors: true
@@ -32,31 +31,22 @@
     mode: "0644"
   notify: Restart NetworkManager
 
-# Configure wired ethernet connection (DHCP, auto-reconnect)
-- name: Configure wired ethernet connection
+# Keyfiles instead of nmcli, because nmcli needs a running NetworkManager.
+# Wired: DHCP, retries forever. Wi-Fi: open UniversityOfWaterloo network.
+# File names match what nmcli wrote, so these replace those profiles.
+- name: Install NetworkManager connection profiles
   become: true
-  community.general.nmcli:
-    conn_name: "Wired connection 1"
-    method4: auto
-    autoconnect: true
-    state: present
-    autoconnect_retries: 0
-    route_metric4: 650
-    route_metric6: 650
-  # Reactivating applies the changed settings to the running connection.
-  notify: Reactivate wired connection
-
-# Configure WiFi connection to UniversityOfWaterloo (open, no password)
-- name: Configure WiFi connection to UniversityOfWaterloo
-  become: true
-  community.general.nmcli:
-    conn_name: "UniversityOfWaterloo"
-    ifname: "wlan0"
-    type: wifi
-    ssid: "UniversityOfWaterloo"
-    method4: auto
-    autoconnect: true
-    autoconnect_retries: 10
-    state: present
-    route_metric4: 150
-    route_metric6: 150
+  ansible.builtin.copy:
+    src: "files/networkmanager/{{ item }}"
+    dest: "/etc/NetworkManager/system-connections/{{ item }}"
+    owner: root
+    group: root
+    # NetworkManager ignores keyfiles that other users can read.
+    mode: "0600"
+  loop:
+    - Wired connection 1.nmconnection
+    - UniversityOfWaterloo.nmconnection
+  notify:
+    - Restart NetworkManager
+    # Reactivating applies the changed settings to the running connection.
+    - Reactivate wired connection

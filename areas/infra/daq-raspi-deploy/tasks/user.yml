@@ -1,0 +1,23 @@
+- name: Check whether the DAQ user exists
+  ansible.builtin.command: id -u {{ daq_user }}
+  register: daq_user_id
+  changed_when: false
+  failed_when: false
+
+# Raspberry Pi OS ships a placeholder first user (UID 1000) that its first-boot
+# wizard renames. Use the wizard's own tool, which also disables the wizard.
+- name: Rename the first user to the DAQ user
+  become: true
+  ansible.builtin.command:
+    argv:
+      - /usr/lib/userconf-pi/userconf
+      - "{{ daq_user }}"
+      - "{{ daq_cloud_user.passwd }}"
+  when: daq_user_id.rc != 0
+
+- name: Add the DAQ user to its groups
+  become: true
+  ansible.builtin.user:
+    name: "{{ daq_user }}"
+    groups: "{{ daq_cloud_user.groups }}"
+    append: true

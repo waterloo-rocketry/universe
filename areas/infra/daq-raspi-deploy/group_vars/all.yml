@@ -1,7 +1,11 @@
-daq_user: "{{ ansible_user }}"
+daq_user: daq
 daq_home: "/home/{{ daq_user }}"
+# The account cloud-init would create; the image build creates the same one.
+daq_cloud_user: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/cloud-init/user-data') | from_yaml).users | selectattr('name', 'equalto', daq_user) | first }}"
 omnibus_deploy_dir: "{{ daq_home }}/omnibus-deploy"
 omnibus_images_dir: "{{ daq_home }}/omnibus-images"
 code_server_deploy_dir: "{{ daq_home }}/code-server-deploy"
 git_user_email: "contact@waterloorocketry.com"
 git_user_name: "Waterloo Rocketry"
+# True when building a disk image in a chroot, where nothing can be started or restarted.
+image_build: false

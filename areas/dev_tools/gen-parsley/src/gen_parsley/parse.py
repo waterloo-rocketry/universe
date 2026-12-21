@@ -1,15 +1,12 @@
-import re
 from collections.abc import Callable, Iterable
-from dataclasses import MISSING, fields, is_dataclass
 from pathlib import Path
-from typing import Literal, Union, get_args, get_origin, get_type_hints
+from typing import Any
 
+from pydantic import ValidationError
 from strictyaml import load
 
 from gen_parsley.errors import RocketCANError
-from gen_parsley.models import Field, RefField, RocketCAN, YAMLObject
-
-_INT_PATTERN = re.compile(r"-?(0|[1-9][0-9]*|0[xX][0-9a-fA-F]+)")
+from gen_parsley.models import UNION_TAGS, Field, RefField, RocketCAN, YAMLObject
 
 
 def load_rocketcan(path: Path | str) -> RocketCAN:
@@ -19,9 +16,50 @@ def load_rocketcan(path: Path | str) -> RocketCAN:
     if isinstance(path, str):
         path = Path(path)
     yaml = load(path.read_text(encoding="utf-8"), label=str(path))
-    data = _convert(RocketCAN, yaml.data)
+    data = parse_model(RocketCAN, yaml.data)
     _validate_rocketcan(data)
     return data
+
+
+def parse_model[T: YAMLObject](cls: type[T], raw: Any) -> T:
+    """
+    build a model from raw yaml data, raising RocketCANError with the yaml path of the first problem
+    """
+    try:
+        result = cls.model_validate(raw)
+    except ValidationError as exc:
+        # an unknown key is usually a typo of a missing one, so report it first
+        error = min(exc.errors(), key=lambda e: e["type"] != "extra_forbidden")
+        raise RocketCANError(_error_path(error["loc"]), _error_message(error)) from None
+    _set_yaml_paths(result, "root")
+    return result
+
+
+def _error_path(loc: tuple[int | str, ...]) -> str:
+    path = "root"
+    for part in loc:
+        if isinstance(part, int):
+            path += f"[{part}]"
+        elif part not in UNION_TAGS:
+            path += f".{part}"
+    return path
+
+
+def _error_message(error: Any) -> str:
+    # our own validators raise ValueError; show their message without pydantic's "Value error, " prefix
+    if error["type"] == "value_error":
+        return str(error["ctx"]["error"])
+    return error["msg"]
+
+
+def _set_yaml_paths(value: Any, where: str) -> None:
+    if isinstance(value, YAMLObject):
+        value._yaml_path = where
+        for name, info in type(value).model_fields.items():
+            _set_yaml_paths(getattr(value, name), f"{where}.{info.alias or name}")
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            _set_yaml_paths(item, f"{where}[{i}]")
 
 
 def _check_unique(items: Iterable[YAMLObject], key_name: str) -> None:
@@ -125,89 +163,3 @@ def _validate_rocketcan(data: RocketCAN) -> None:
                 _validate_field(field, data)
         if message.metadata is not None:
             _validate_field(message.metadata, data, metadata=True)
-
-
-def _convert(cls: type, value, where: str = "root"):
-    origin = get_origin(cls)
-    if cls is type(None):
-        if value is None or value == "null":
-            return None
-        else:
-            raise RocketCANError(where, "cannot convert non-None value to NoneType")
-    elif origin is Literal:
-        if value not in get_args(cls):
-            raise RocketCANError(
-                where, f"expected one of {get_args(cls)}, got {value!r}"
-            )
-        return value
-    elif origin is Union:
-        errors = []
-        for t in get_args(cls):
-            try:
-                return _convert(t, value, where)
-            except RocketCANError as e:
-                errors.append(e.message)
-        raise RocketCANError(
-            where, f"no union member matched {value!r}: " + "; ".join(errors)
-        )
-    elif origin is list:
-        (item,) = get_args(cls)
-        if not isinstance(value, list):
-            raise RocketCANError(where, f"expected a list, got {type(value).__name__}")
-        return [_convert(item, v, f"{where}[{i}]") for i, v in enumerate(value)]
-    elif is_dataclass(cls):
-        return _from_dict(cls, value, where)
-    elif cls is int:
-        return _parse_int(value, where)
-    elif cls is str:
-        if not isinstance(value, str):
-            raise RocketCANError(
-                where, f"expected a string, got {type(value).__name__}"
-            )
-        return value
-    raise TypeError(f"unsupported target type {cls!r}")
-
-
-def _parse_int(value, where: str) -> int:
-    """Parse a decimal or 0x-prefixed hex string. Anything else is rejected."""
-    if not isinstance(value, str):
-        raise RocketCANError(
-            where, f"expected an integer string, got {type(value).__name__}"
-        )
-    if not _INT_PATTERN.fullmatch(value):
-        raise RocketCANError(where, f"invalid integer {value!r}")
-    return int(value, 0)
-
-
-def _from_dict(cls: type, data, where: str = "root"):
-    if not isinstance(data, dict):
-        raise RocketCANError(where, f"expected a mapping, got {type(data).__name__}")
-    hints = get_type_hints(cls)
-    kwargs = {}
-    accepted = set()
-    for f in fields(cls):
-        if not f.init:
-            continue
-        underscored = f.name
-        hyphenated = f.name.replace("_", "-")
-        accepted.update((underscored, hyphenated))
-        spellings = list(dict.fromkeys((hyphenated, underscored)))
-        present = [k for k in spellings if k in data]
-        if len(present) == 2:
-            raise RocketCANError(
-                where,
-                f"both {hyphenated!r} and {underscored!r} given, use one spelling",
-            )
-        if present:
-            key = present[0]
-            value = data[key]
-            kwargs[f.name] = _convert(hints[f.name], value, f"{where}.{key}")
-        elif f.default is MISSING and f.default_factory is MISSING:
-            raise RocketCANError(where, f"missing required key {hyphenated!r}")
-    unknown = sorted(str(k) for k in data if k not in accepted)
-    if unknown:
-        raise RocketCANError(where, f"unknown key(s) {unknown}")
-    result = cls(**kwargs)
-    if isinstance(result, YAMLObject):
-        object.__setattr__(result, "yaml_path", where)
-    return result

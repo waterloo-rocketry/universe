@@ -98,7 +98,7 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 		// remove all null bytes
 		val = strings.ReplaceAll(val, "\x00", "")
 
-		for i, c := range b {
+		for i, c := range b[:min(len(b), t.Bytes)] {
 			if c > unicode.MaxASCII { // unicode.MaxASCII is 127 (0x7F)
 				// since we do distinguish issue and error, it is more appropriate to return an issue here.
 				return Text(val), &Issue{t.Name, fmt.Sprintf("ASCII \"%s\": byte 0x%X at position %d is not ASCII", t.Name, c, i)}, nil

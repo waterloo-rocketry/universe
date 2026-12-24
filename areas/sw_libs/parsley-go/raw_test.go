@@ -8,7 +8,7 @@ import (
 func TestRawWithLeadingZero(t *testing.T) {
 	val, err := ParseRaw("0067ABCD", 4)
 	if err != nil || !slices.Equal(val, []byte{0, 0x67, 0xAB, 0xCD}) {
-		t.Error("ParseRaw failed to handle string with trailing zero")
+		t.Error("ParseRaw failed to handle string with leading zero")
 	}
 
 	if val.String() != "0067ABCD" {
@@ -36,10 +36,22 @@ func TestRawBadInput(t *testing.T) {
 func TestRawDecode(t *testing.T) {
 	spec := &RawSpec{FieldBase{"Test", 4}}
 
-	// also test to preserve value over 0x70
-	raw := []byte{0x12, 0x34, 0xAB, 0xCD}
+	// test leading zero
+	raw := []byte{0x00, 0x67, 0xAB, 0xCD}
 	val, iss, err := decodeField(spec, raw)
 	parsed, ok := val.(Raw)
+	if !ok || iss != nil || err != nil {
+		t.Errorf("decode failed to parse raw type")
+	}
+
+	if parsed.String() != "0067ABCD" {
+		t.Error("decode failed to parse raw")
+	}
+
+	// also test to preserve value over 0x70
+	raw = []byte{0x12, 0x34, 0xAB, 0xCD}
+	val, iss, err = decodeField(spec, raw)
+	parsed, ok = val.(Raw)
 	if !ok || iss != nil || err != nil {
 		t.Errorf("decode failed to parse raw type")
 	}
@@ -82,12 +94,24 @@ func TestAsciiDecode(t *testing.T) {
 	// ascii refuse on non-ascii characters
 	val, iss, err = decodeField(spec, raw)
 
-	if err == nil && iss == nil {
+	if err != nil || iss == nil {
 		t.Errorf("decode failed to identify corrupted ascii field. expected error, got output %s", val.String())
 	}
 
 	// without training /0
 	val, iss, err = decodeField(spec, raw[:3])
+	if val.String() != "A1?" {
+		t.Errorf("decode failed to parse ascii, expected: A1?, actual: %s", val.String())
+	}
+
+	// test value >= 0xF0 after b won't trigger the issue
+	spec = &ASCIISpec{FieldBase{"Test", 4}}
+	val, iss, err = decodeField(spec, raw)
+
+	if iss != nil || err != nil {
+		t.Error("decode failed to parse string")
+	}
+
 	if val.String() != "A1?" {
 		t.Errorf("decode failed to parse ascii, expected: A1?, actual: %s", val.String())
 	}

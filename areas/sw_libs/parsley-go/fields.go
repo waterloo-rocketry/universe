@@ -84,11 +84,7 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 		}
 		return enum, nil, err
 	case *BitfieldSpec:
-		if len(b) < f.base().Bytes {
-			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
-		}
-
-		val, err := decodeBitfield(t.Bits, b)
+		val, err := decodeBitfield(t.Bits, b[:t.Bytes])
 		if val.Unknown != 0 {
 			return val, &Issue{t.base().Name, fmt.Sprintf("unknown flag (0x%X)", val.Unknown)}, err
 		}

@@ -17,6 +17,7 @@ import { EditDashboardDialog } from './EditDashboardDialog'
 import { ClearDashboardDialog } from './ClearDashboardDialog'
 import { ServerUrlDialog } from './ServerUrlDialog'
 import { SetZeroPointAll } from './SetZeroPointAll'
+import { ExportOffsets } from './ExportOffsets'
 
 export function MainMenu() {
     const addDataOpen = useDashboardStore((s) => s.addDataOpen)
@@ -62,6 +63,7 @@ export function MainMenu() {
                                 Edit Dashboard
                             </DropdownMenuItem>
                             <SetZeroPointAll />
+                            <ExportOffsets />
                         </DropdownMenuGroup>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem

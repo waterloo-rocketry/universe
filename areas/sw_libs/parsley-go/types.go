@@ -1,6 +1,10 @@
 package parsley
 
-import "fmt"
+import (
+	"encoding/hex"
+	"fmt"
+	"strings"
+)
 
 // Any decoded value. The value's own Go type says what it is (like Python's
 // plain int/str). Use a type switch.
@@ -24,7 +28,13 @@ func (t Text) String() string {
 	return string(t)
 }
 
-// Raw (#116), Bitfield (#115) and every generated enum type also implement Value.
+// the bytes as received, zeros included
+type Raw []byte
+
+// "00A1FF000102": uppercase hex, 2 chars per byte
+func (r Raw) String() string {
+	return strings.ToUpper(hex.EncodeToString(r))
+}
 
 // Every generated enum type (ActuatorState, BoardType, ...) implements Enum,
 // so generic code can handle any enum without knowing which one.

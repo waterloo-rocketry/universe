@@ -246,13 +246,6 @@ func TestDecode(t *testing.T) {
 		t.Errorf("EnumSpec failed to parse. Issue found: %s", iss.Reason)
 	}
 
-	// errs on unknown spec
-	unknownF := &RawSpec{FieldBase{"", 0}}
-	val, iss, err = decodeField(unknownF, b)
-	if err == nil {
-		t.Errorf("decodeField failed to identify unknown spec")
-	}
-
 	// test bad frame
 	val, iss, err = decodeField(intF, []byte{})
 	if err == nil {

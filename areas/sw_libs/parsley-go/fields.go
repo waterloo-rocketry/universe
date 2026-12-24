@@ -2,6 +2,8 @@ package parsley
 
 import (
 	"fmt"
+	"strings"
+	"unicode"
 )
 
 func readUint(b []byte) (uint64, error) {
@@ -54,8 +56,10 @@ func putInt(b []byte, v int64) error {
 }
 
 func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
-	// early return safe guard: make sure b is longer than what it claims to be
-	if len(b) < f.base().Bytes {
+	_, isRaw := f.(*RawSpec)
+	_, isAscii := f.(*ASCIISpec)
+
+	if len(b) < f.base().Bytes && !isRaw && !isAscii {
 		return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
 	}
 
@@ -80,6 +84,23 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 			return val, &Issue{t.base().Name, fmt.Sprintf("unknown flag (0x%X)", val.Unknown)}, err
 		}
 		return val, nil, err
+	case *RawSpec:
+		val := make([]byte, min(len(b), t.Bytes))
+		copy(val, b)
+		return Raw(val), nil, nil
+	case *ASCIISpec:
+		val := string(b[:min(len(b), t.Bytes)])
+		// remove all null bytes
+		val = strings.ReplaceAll(val, "\x00", "")
+
+		for i, c := range b[:min(len(b), t.Bytes)] {
+			if c > unicode.MaxASCII { // unicode.MaxASCII is 127 (0x7F)
+				// since we do distinguish issue and error, it is more appropriate to return an issue here.
+				return Text(val), &Issue{t.Name, fmt.Sprintf("ASCII \"%s\": byte 0x%X at position %d is not ASCII", t.Name, c, i)}, nil
+			}
+		}
+
+		return Text(val), nil, nil
 	default:
 		return nil, nil, fmt.Errorf("unknown type") // a spec type this switch doesn't handle
 	}

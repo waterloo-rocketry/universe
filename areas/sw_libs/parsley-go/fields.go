@@ -95,15 +95,12 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 		return Raw(val), nil, nil
 	case *ASCIISpec:
 		val := string(b[:min(len(b), t.Bytes)])
-		// python replaces all null bytes, so to be consistent, we also remove all null bytes
+		// remove all null bytes
 		val = strings.ReplaceAll(val, "\x00", "")
 
 		for i, c := range b {
 			if c > unicode.MaxASCII { // unicode.MaxASCII is 127 (0x7F)
-				// this message matches typescript. Python use a default error message
-				// python and typescript does not distinguish issue and error. Everything, including unknown enum,
-				// are errors. However, since we do distinguish issue and error, it is more appropriate to
-				// return an issue here, since the decoded text technically does still work.
+				// since we do distinguish issue and error, it is more appropriate to return an issue here.
 				return Text(val), &Issue{t.Name, fmt.Sprintf("ASCII \"%s\": byte 0x%X at position %d is not ASCII", t.Name, c, i)}, nil
 			}
 		}

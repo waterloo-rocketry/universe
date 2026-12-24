@@ -56,12 +56,12 @@ func encodeBitfield(bits []BitSpec, flags []string, nbytes int) ([]byte, error) 
 	return bytes[:nbytes], err
 }
 
-func (f *Bitfield) Has(name string) bool {
+func (f Bitfield) Has(name string) bool {
 	return slices.Contains(f.Set, name)
 }
 
 // "5V_OVER_CURR|IO_ERROR", "NOMINAL", or "IO_ERROR|UNKNOWN(0x400)"
-func (f *Bitfield) String() string {
+func (f Bitfield) String() string {
 	joined := strings.Join(f.Set, "|")
 	if f.Unknown != 0 {
 		var seperator string

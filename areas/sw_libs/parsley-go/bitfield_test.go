@@ -4,11 +4,29 @@ import "testing"
 
 func TestBitDecodeEncode(t *testing.T) {
 	testingBitfieldSpec := BitfieldSpec{Name: "TEST", Bytes: 1, Bits: []BitSpec{{"OK", 0}, {"ERROR1", 1}, {"ERROR2", 2}}}
-	val, iss, err := decodeField(&testingBitfieldSpec, []byte{2})
+
+	// 0 bit
+	val, iss, err := decodeField(&testingBitfieldSpec, []byte{0})
 	if iss != nil || err != nil {
 		t.Error("decodeField failed to decode test bitfields")
 	}
 	bits, ok := val.(*Bitfield)
+	if !ok {
+		t.Error("decodeField did not return correct value")
+	}
+	if bits.Raw != 0 {
+		t.Error("decodeBitfield did not preserve raw value")
+	}
+	if bits.String() != "NOMINAL" {
+		t.Errorf("decodeField did not return correct flag. Expected: ERROR1. Got %s", bits.String())
+	}
+
+	// one bit
+	val, iss, err = decodeField(&testingBitfieldSpec, []byte{2})
+	if iss != nil || err != nil {
+		t.Error("decodeField failed to decode test bitfields")
+	}
+	bits, ok = val.(*Bitfield)
 	if !ok {
 		t.Error("decodeField did not return correct value")
 	}
@@ -32,6 +50,7 @@ func TestBitDecodeEncode(t *testing.T) {
 		t.Error("encodebitfield failed to back to the beginning in roundtrip")
 	}
 
+	// unnamed bit
 	val, iss, err = decodeField(&testingBitfieldSpec, []byte{8})
 	bits, ok = val.(*Bitfield)
 	if iss == nil {
@@ -57,14 +76,30 @@ func TestBitDecodeEncode(t *testing.T) {
 		t.Error("bitfield encode failed to identify invalid input length")
 	}
 
+	// several bits
 	val, iss, err = decodeField(&testingBitfieldSpec, []byte{9})
 	if val.String() != "OK|UNKNOWN(0x8)" {
 		t.Errorf("bitfield decode failed to stringify. Expected: OK|UNKNOWN(0x8), got: %s", val.String())
 	}
 
+	// b longer than field
 	val, iss, err = decodeField(&testingBitfieldSpec, []byte{2, 3})
 	if val.String() != "ERROR1" {
 		t.Errorf("bitfield failed to truncate input bytes. Expected: ERROR1. Got: %s", val.String())
+	}
+
+	// zero length spec
+	zeroLengthSpec := BitfieldSpec{Name: "TEST", Bytes: 0, Bits: []BitSpec{}}
+	val, iss, err = decodeField(&zeroLengthSpec, []byte{})
+	if iss != nil || err != nil || val.String() != "NOMINAL" {
+		t.Errorf("bitfield failed to parse zero length spec")
+	}
+
+	// max length spec
+	maxLengthSpec := BitfieldSpec{Name: "TEST", Bytes: 8, Bits: []BitSpec{{"OK", 0}, {"ERROR1", 63}}}
+	val, iss, err = decodeField(&maxLengthSpec, []byte{0x80, 0, 0, 0, 0, 0, 0, 0})
+	if iss != nil || err != nil || val.String() != "ERROR1" {
+		t.Errorf("bitfield failed to parse max length spec")
 	}
 }
 

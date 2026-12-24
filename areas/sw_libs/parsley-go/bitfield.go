@@ -7,6 +7,10 @@ import (
 )
 
 func decodeBitfield(bits []BitSpec, b []byte) (*Bitfield, error) {
+	if len(bits) == 0 {
+		return &Bitfield{Raw: 0, Set: []string{}, Unknown: 0}, nil
+	}
+
 	decoded, err := readUint(b)
 	known := 0
 	set := []string{}

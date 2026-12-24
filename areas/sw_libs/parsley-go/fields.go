@@ -56,26 +56,21 @@ func putInt(b []byte, v int64) error {
 }
 
 func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
+	_, isRaw := f.(*RawSpec)
+	_, isAscii := f.(*ASCIISpec)
+
+	if len(b) < f.base().Bytes && !isRaw && !isAscii {
+		return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
+	}
+
 	switch t := f.(type) {
 	case *UintSpec:
-		if len(b) < f.base().Bytes {
-			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
-		}
-
 		val, err := readUint(b[:t.Bytes])
 		return Uint(val), nil, err
 	case *IntSpec:
-		if len(b) < f.base().Bytes {
-			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
-		}
-
 		val, err := readInt(b[:t.Bytes])
 		return Int(val), nil, err
 	case *EnumSpec:
-		if len(b) < f.base().Bytes {
-			return Int(0), nil, &FrameError{ErrLength, fmt.Sprintf("bytes are shorter than what specified by FieldSpec. Expected: %d, actual: %d", f.base().Bytes, len(b))}
-		}
-
 		val, err := readUint(b[:t.Bytes])
 		enum := t.Enum.FromNumber(val)
 

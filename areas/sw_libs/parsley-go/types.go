@@ -1,6 +1,7 @@
 package parsley
 
 import (
+	"encoding/hex"
 	"fmt"
 	"strings"
 )
@@ -32,11 +33,7 @@ type Raw []byte
 
 // "00A1FF000102": uppercase hex, 2 chars per byte
 func (r Raw) String() string {
-	var str strings.Builder
-	for i := range r {
-		fmt.Fprintf(&str, "%02X", r[i])
-	}
-	return str.String()
+	return strings.ToUpper(hex.EncodeToString(r))
 }
 
 // Every generated enum type (ActuatorState, BoardType, ...) implements Enum,

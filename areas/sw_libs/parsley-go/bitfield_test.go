@@ -61,6 +61,11 @@ func TestBitDecodeEncode(t *testing.T) {
 	if val.String() != "OK|UNKNOWN(0x8)" {
 		t.Errorf("bitfield decode failed to stringify. Expected: OK|UNKNOWN(0x8), got: %s", val.String())
 	}
+
+	val, iss, err = decodeField(&testingBitfieldSpec, []byte{2, 3})
+	if val.String() != "ERROR1" {
+		t.Errorf("bitfield failed to truncate input bytes. Expected: ERROR1. Got: %s", val.String())
+	}
 }
 
 func TestHas(t *testing.T) {

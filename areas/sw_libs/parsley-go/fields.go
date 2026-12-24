@@ -75,7 +75,7 @@ func decodeField(f FieldSpec, b []byte) (Value, *Issue, error) {
 		}
 		return enum, nil, err
 	case *BitfieldSpec:
-		val, err := decodeBitfield(t.Bits, b)
+		val, err := decodeBitfield(t.Bits, b[:t.Bytes])
 		if val.Unknown != 0 {
 			return val, &Issue{t.base().Name, fmt.Sprintf("unknown flag (0x%X)", val.Unknown)}, err
 		}
